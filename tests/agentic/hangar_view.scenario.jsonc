@@ -1,0 +1,16 @@
+// Opens the aircraft selection menu at Sandrift with the CI-22 selected, for looking at UI Plus's hangar
+// (side list, pylon markers, presets) and driving it by hand with launch --input.
+{
+  "mission": "menu_start",
+  "observe": true,
+  "timeout": 120,
+  "steps": [
+    { "hangar": { "open": "Sandrift Airbase" } },
+    { "wait": { "path": "hangar.open", "eq": true }, "timeout": 15, "label": "the aircraft menu is open" },
+    { "hangar": { "select": "COIN" } },
+    { "wait": { "path": "hangar.name", "eq": "CI-22 Cricket" }, "timeout": 15, "label": "the menu shows the CI-22" },
+    { "wait": { "path": "hangar.livery_loading", "eq": false }, "timeout": 30, "label": "its livery has loaded" },
+    { "check": { "path": "hangar.preview", "eq": true }, "label": "the menu shows a preview aircraft" },
+    { "screenshot": { "name": "hangar_ci22" } },
+  ],
+}

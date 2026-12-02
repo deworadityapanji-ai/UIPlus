@@ -38,6 +38,7 @@ internal static class MapMinimizeUnturnPatch
     {
         if (__instance != null && __instance.transform.localRotation != Quaternion.identity)
             __instance.transform.localRotation = Quaternion.identity;
+        HudPresentation.Reapply();
     }
 }
 
@@ -93,6 +94,7 @@ internal static class MinimapZoom
 
     internal static void Tick(bool stockHud)
     {
+        HudSwitchFrames.Path("MinimapZoom.Tick");
         DynamicMap map = SceneSingleton<DynamicMap>.i;
         if (map != _map)
         {

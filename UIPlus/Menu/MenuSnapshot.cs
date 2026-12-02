@@ -236,12 +236,13 @@ internal sealed class MenuSnapshot
         }
         else if (graphic is Text legacy)
         {
-            var (size, alignment) = (legacy.fontSize, legacy.alignment);
+            var (size, alignment, bestFit) = (legacy.fontSize, legacy.alignment, legacy.resizeTextForBestFit);
             appearance = g =>
             {
                 var t = (Text)g;
                 t.fontSize = size;
                 t.alignment = alignment;
+                t.resizeTextForBestFit = bestFit;
             };
         }
         return g =>

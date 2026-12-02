@@ -4,7 +4,6 @@ using System.Reflection;
 using BepInEx.Bootstrap;
 using HarmonyLib;
 using NuclearOption.UIStyleSystem;
-using UIPlus.Helpers;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
@@ -331,13 +330,7 @@ internal sealed class TitleMenu : MonoBehaviour
         if (_lastAccent == choice && (choice != MenuAccent.HudColour || !_themeChanged)) return;
         _lastAccent = choice;
         _themeChanged = false;
-        Color accent = choice switch
-        {
-            MenuAccent.Amber => new Color(0.94f, 0.62f, 0.15f),
-            MenuAccent.White => new Color(0.92f, 0.95f, 1f),
-            MenuAccent.HudColour when ArcadeHud.GameHudColour(out Color hud) => hud,
-            _ => new Color(0.30f, 0.85f, 0.39f),
-        };
+        Color accent = MenuSettings.ResolveAccent(choice);
         _layout.SetAccent(accent);
         _panels.SetAccent(accent);
     }

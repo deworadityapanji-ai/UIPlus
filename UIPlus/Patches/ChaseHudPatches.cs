@@ -127,7 +127,17 @@ internal static class ChaseHud
     static class RestoreHudViewBeforeSwitch
     {
         // Restore the previous view before the next camera applies its own HUD state.
-        static void Prefix() => UpdateHudViewOverrides(false);
+        static void Prefix()
+        {
+            HudSwitchFrames.BeforeSwitch();
+            UpdateHudViewOverrides(false);
+        }
+        [HarmonyPostfix, HarmonyPriority(Priority.Last)]
+        static void Postfix()
+        {
+            HudSwitchFrames.AfterSwitch();
+            HudPresentation.Reapply();
+        }
     }
 
     private static readonly Dictionary<GameObject, bool> HudViewObjects = new();

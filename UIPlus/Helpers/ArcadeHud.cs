@@ -97,6 +97,7 @@ internal static partial class ArcadeHud
 
     internal static void Tick(CameraStateManager cam)
     {
+        HudSwitchFrames.Path("ArcadeHud.Tick");
         FlightHud hud = SceneSingleton<FlightHud>.i;
         bool want = Plugin.IsActive && !HudHide.Hidden && HudViews.Showing(cam)
             && CustomHudActive && hud != null && !DynamicMap.mapMaximized
@@ -167,6 +168,10 @@ internal static partial class ArcadeHud
         PlaceWeaponWheel(true);
         UpdateStarAim();   // every non-Plus style shows range its own way
     }
+
+    internal static bool PresentationReady(CameraStateManager cam) => _root != null && _root.activeSelf &&
+        _aircraft != null && cam != null && cam.followingUnit == _aircraft &&
+        HudElementPositions.Style.Value == _builtStyle;
 
     private static FieldInfo _canvasField;
     private static Canvas FlightCanvas(FlightHud hud)

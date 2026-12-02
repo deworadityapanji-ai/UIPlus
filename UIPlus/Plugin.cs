@@ -2,6 +2,7 @@ using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using HarmonyLib;
+using UIPlus.Hangar;
 using UIPlus.Helpers;
 using UIPlus.Menu;
 
@@ -100,7 +101,9 @@ public class Plugin : BaseUnityPlugin
         HudLayoutEditor.Bind(Config, SectionChaseHud);
         HudElementPositions.Bind(Config);
         MenuSettings.Bind(Config);
+        HangarList.Bind(Config);
         MinimapZoom.Bind(Config);
+        HudSwitchFrames.Bind(Config);
 
         var harmony = new Harmony(MyPluginInfo.PLUGIN_GUID);
         _harmony = harmony;
@@ -144,10 +147,12 @@ public class Plugin : BaseUnityPlugin
     {
         try { SteadyHud.Install(_harmony); }
         catch (System.Exception e) { Logger.LogWarning("Steady HUD unavailable: " + e.Message); }
+        RwrCompat.InstallPresentationHooks(_harmony);
     }
 
     private void Update()
     {
+        PresetStore.FlushPending();
         HudLayoutEditor.Update();
         HudHide.Poll();
         ArcadeCamBridge.TryConnect();

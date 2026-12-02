@@ -1,0 +1,19 @@
+// Opens the aircraft selection menu with UI Plus's side list grouped by role, to check the role groups
+// and screenshot them. Run with `launch --input` to click the group headers and test folding by hand.
+{
+  "mission": "menu_start",
+  "observe": true,
+  "mods": "clean",
+  "plugins": ["../../UIPlus/bin/Release/net472"],
+  "timeout": 180,
+  "config": { "UIPlus": { "Hangar": { "HangarListStyle": "SideListRole", "WeaponSlots": "Hybrid", "FoldedRoleGroups": "" } } },
+  "steps": [
+    { "hangar": { "open": "Sandrift Airbase" } },
+    { "wait": { "path": "hangar.open", "eq": true }, "timeout": 15, "label": "the aircraft menu is open" },
+    { "hangar": { "select": "COIN" } },
+    { "wait": { "path": "hangar.name", "eq": "CI-22 Cricket" }, "timeout": 15, "label": "the menu shows the CI-22" },
+    { "wait": { "path": "hangar.livery_loading", "eq": false }, "timeout": 30, "label": "its livery has loaded" },
+    { "check": { "path": "hangar.preview", "eq": true }, "label": "the menu shows a preview aircraft" },
+    { "screenshot": { "name": "roles_open" } },
+  ],
+}

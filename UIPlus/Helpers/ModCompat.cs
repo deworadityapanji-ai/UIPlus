@@ -168,6 +168,28 @@ internal static class RwrCompat
         return true;
     }
 
+    internal static void InstallPresentationHooks(Harmony harmony)
+    {
+        if (!Active || !Resolve()) return;
+        int installed = 0;
+        var postfix = new HarmonyMethod(typeof(RwrCompat), nameof(AfterNativePlacement)) { priority = Priority.Last };
+        foreach (string name in new[] { "UpdateScopePosition", "UpdateWarningPanelPosition" })
+        {
+            MethodInfo method = _type.GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public,
+                null, Type.EmptyTypes, null);
+            if (method == null) continue;
+            try { harmony.Patch(method, postfix: postfix); installed++; }
+            catch (Exception error) { Plugin.Logger.LogWarning($"KaceyTronic RWR: could not guard {name}: {error.Message}"); }
+        }
+        Plugin.Logger.LogInfo($"KaceyTronic RWR: {installed}/2 native placement guards attached.");
+    }
+
+    private static void AfterNativePlacement()
+    {
+        HudSwitchFrames.Path("KaceyTronic.NativePlacement");
+        HudPresentation.ReapplyRwr();
+    }
+
     // The controller lives on the RWR plugin's own GameObject, which BepInEx hides, so the normal
     // FindObjectOfType search never sees it. Ask the plugin first, then search hidden objects too.
     private static Component FindController()
@@ -193,6 +215,18 @@ internal static class RwrCompat
     private static bool _loggedFound;
 
     private static RectTransform Scope => _instance != null ? _scope.GetValue(_instance) as RectTransform : null;
+    internal static RectTransform DiagnosticScope => _instance != null ? Scope : null;
+    internal static RectTransform DiagnosticAlerts => _instance != null ? Panel : null;
+
+    internal static void RememberPresentation()
+    {
+        // Use the resolved instance from Tick. Render callbacks never search for another plugin.
+        if (!Active || !ArcadeHud.RwrOnMap || _instance == null) return;
+        HudPresentation.RememberRwr(Scope);
+        HudPresentation.RememberRwr(Panel);
+        foreach (var rect in RowOriginals.Keys) HudPresentation.RememberRwr(rect);
+        HudPresentation.RememberRwr(_threatList);
+    }
 
     private static RectTransform Panel
     {
@@ -207,6 +241,7 @@ internal static class RwrCompat
     // Called every LateUpdate (after the RWR mod's own Update has placed and coloured its scope).
     internal static void Tick(bool chase, bool arcade, Color hudColour)
     {
+        HudSwitchFrames.Path("RwrCompat.Tick");
         chase &= Integrations.Rwr == null || Integrations.Rwr.On;   // off: leave the RWR as its mod draws it
         if (!Resolve()) return;
         if (_instance == null && Time.unscaledTime > _nextFind)
@@ -238,6 +273,7 @@ internal static class RwrCompat
 
         if (arcade)
         {
+            bool placed = true;
             // Over the minimap: the scope's centre on the map's centre (Arcade centres the map on
             // the aircraft), the alert boxes in one row just above the map. Positions are derived
             // from where the mod placed things this frame, so its own settings still apply.
@@ -283,6 +319,7 @@ internal static class RwrCompat
             }
             else
             {
+                placed = false;
                 float s = Screen.height / 1080f;
                 Vector2 corner = ArcadeScopeCorner * s / scaleFactor + offset;
                 scope.anchoredPosition = corner;
@@ -292,6 +329,7 @@ internal static class RwrCompat
             Clear(_scopeBackground);
             Clear(_panelBackground);
             Theme(hudColour);
+            if (placed) HudPresentation.CaptureRwr();
         }
         else
         {
@@ -326,7 +364,7 @@ internal static class RwrCompat
     {
         centre = default; top = 0f; width = 0f;
         DynamicMap map = SceneSingleton<DynamicMap>.i;
-        if (map == null || !(map.transform is RectTransform view) || !view.gameObject.activeInHierarchy) return false;
+        if (map == null || !(map.transform is RectTransform view)) return false;
         var c = new Vector3[4];
         view.GetWorldCorners(c);
         Vector2 lo = RectTransformUtility.WorldToScreenPoint(null, c[0]);
@@ -334,7 +372,9 @@ internal static class RwrCompat
         centre = (lo + hi) * 0.5f;
         top = Mathf.Max(lo.y, hi.y);
         width = Mathf.Abs(hi.x - lo.x);
-        return width > 10f;
+        bool anchorShowing = map.hudMapAnchor != null && map.hudMapAnchor.gameObject.activeInHierarchy;
+        return HudViewPolicy.HasRwrMapLayout(Plugin.Map.Value, anchorShowing, DynamicMap.mapMaximized,
+            width, Mathf.Abs(hi.y - lo.y));
     }
 
     // Shift a bottom-left-anchored panel so its drawn centre lands on a screen point.

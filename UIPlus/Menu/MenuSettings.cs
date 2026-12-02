@@ -1,4 +1,6 @@
 using BepInEx.Configuration;
+using UIPlus.Helpers;
+using UnityEngine;
 
 namespace UIPlus.Menu;
 
@@ -15,6 +17,14 @@ internal static class MenuSettings
     internal static ConfigEntry<float> BackgroundImageSeconds, BackgroundFadeSeconds;
     internal static ConfigEntry<BackgroundTransition> BackgroundTransition;
     internal static ConfigEntry<BackgroundAudioOutput> BackgroundVideoAudioOutput;
+
+    internal static Color ResolveAccent(MenuAccent choice) => choice switch
+    {
+        MenuAccent.Amber => new Color(0.94f, 0.62f, 0.15f),
+        MenuAccent.White => new Color(0.92f, 0.95f, 1f),
+        MenuAccent.HudColour when ArcadeHud.GameHudColour(out Color hud) => hud,
+        _ => new Color(0.30f, 0.85f, 0.39f),
+    };
 
     internal static void Bind(ConfigFile config)
     {

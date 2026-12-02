@@ -10,4 +10,14 @@ internal static class RestoreHudLayoutBeforeSettings
 {
     [HarmonyPrefix]
     static void Prefix() => HudElements.RestoreAttachments();
+
+    [HarmonyPostfix, HarmonyPriority(Priority.Last)]
+    static void Postfix() => HudPresentation.ReapplyRwr();
+}
+
+[HarmonyPatch(typeof(FlightHud), nameof(FlightHud.EnableCanvas))]
+internal static class RestoreRwrAfterHudVisibility
+{
+    [HarmonyPostfix, HarmonyPriority(Priority.Last)]
+    static void Postfix() => HudPresentation.ReapplyRwr();
 }

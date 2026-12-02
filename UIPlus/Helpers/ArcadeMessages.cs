@@ -61,7 +61,11 @@ internal static class ArcadeMessages
                 break;
             case Kind.Mission:
                 foreach (string line in message.Split('\n'))
-                    if (line.Trim().Length > 0) ArcadeHud.QueueSubtitle("", Color.white, line.Trim(), true);
+                    if (line.Trim().Length > 0)
+                    {
+                        MissionSpeaker.TrySplit(line, out string speaker, out string body);
+                        ArcadeHud.QueueSubtitle(speaker, Color.white, body, true);
+                    }
                 break;
             case Kind.Update:
                 ArcadeHud.ShowBanner(message.Trim());

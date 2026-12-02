@@ -217,6 +217,7 @@ internal static class HudElementPositions
 
     internal static void Tick(CameraStateManager cam)
     {
+        HudSwitchFrames.Path("HudElementPositions.Tick");
         bool active = Plugin.IsActive && HudViews.Showing(cam) && !DynamicMap.mapMaximized;
         if (!active)
         {

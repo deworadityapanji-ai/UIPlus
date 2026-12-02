@@ -1,0 +1,14 @@
+// Repro: spam Switch View (L) in level flight with the user's installed mod stack and configs (mirror tier),
+// fresh UI Plus and ArcadeCam builds in place of the installed copies. Driven by hand under `launch --input`.
+{
+  "mission": "airborne",
+  "mods": "mirror",
+  "plugins": ["../../UIPlus/bin/Release/net472", "../../../NO-ChaseCamPlus/ChaseCamPlus/bin/Release/net472"],
+  "timeout": 900,
+  "config": { "UIPlus": { "Debug": { "LogHudSwitchFrames": true } } },
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 150 }, "timeout": 40, "hold": 2, "label": "level at 3,000 m" },
+    { "check": { "path": "own.alive", "eq": true }, "label": "the jet flies level" },
+  ],
+}

@@ -9,6 +9,21 @@ namespace UIPlus.Helpers;
 [DefaultExecutionOrder(10001)]
 internal sealed class ChaseHudUpdater : MonoBehaviour
 {
+    private void OnEnable()
+    {
+        // Register after the stock uGUI layout pass. Several canvases can render in one frame.
+        UnityEngine.UI.CanvasUpdateRegistry.IsRebuildingLayout();
+        Canvas.willRenderCanvases += HudPresentation.Reapply;
+        HudSwitchFrames.Initialize(this);
+    }
+
+    private void OnDisable()
+    {
+        Canvas.willRenderCanvases -= HudPresentation.Reapply;
+        HudSwitchFrames.Dispose();
+        HudPresentation.Clear();
+    }
+
     private void LateUpdate()
     {
         YappinatorCompat.TryInitialize();
@@ -32,10 +47,13 @@ internal sealed class ChaseHudUpdater : MonoBehaviour
         TargetingScreenOverlay.Tick(cam);
         MissileIndicatorsCompat.Tick(HudElementPositions.Style.Value, !stockHud && Plugin.MatchMissileIndicators.Value);
         HudHide.Apply(stockHud);   // last: everything else has had its say this frame
+        HudPresentation.Capture();
+        HudSwitchFrames.AfterLayout();
     }
 
     private void OnDestroy()
     {
+        HudPresentation.Clear();
         ChaseHud.UpdateHudViewOverrides(false);
         HudElementPositions.Restore();
         ArcadeHud.Dispose();

@@ -1,0 +1,26 @@
+// Screenshots the aircraft selection menu's bottom row with UI Plus's side list, with the weapon bar shown
+// (Hybrid) and hidden (Pylon markers only), and with the stock list style, to check the left column lines up
+// with the side list and nothing overlaps.
+{
+  "mission": "menu_start",
+  "observe": true,
+  "mods": "clean",
+  "plugins": ["../../UIPlus/bin/Release/net472"],
+  "timeout": 180,
+  "config": { "UIPlus": { "Hangar": { "HangarListStyle": "SideListRank", "WeaponSlots": "Hybrid" } } },
+  "steps": [
+    { "hangar": { "open": "Sandrift Airbase" } },
+    { "wait": { "path": "hangar.open", "eq": true }, "timeout": 15, "label": "the aircraft menu is open" },
+    { "hangar": { "select": "COIN" } },
+    { "wait": { "path": "hangar.name", "eq": "CI-22 Cricket" }, "timeout": 15, "label": "the menu shows the CI-22" },
+    { "wait": { "path": "hangar.livery_loading", "eq": false }, "timeout": 30, "label": "its livery has loaded" },
+    { "check": { "path": "hangar.preview", "eq": true }, "label": "the menu shows a preview aircraft" },
+    { "screenshot": { "name": "side_hybrid" } },
+    { "config": { "guid": "UIPlus", "section": "Hangar", "key": "WeaponSlots", "value": "PylonMarkersOnly" } },
+    { "screenshot": { "name": "side_markers_only" } },
+    { "config": { "guid": "UIPlus", "section": "Hangar", "key": "HangarListStyle", "value": "Vanilla" } },
+    { "screenshot": { "name": "stock_list_markers_only" } },
+    { "config": { "guid": "UIPlus", "section": "Hangar", "key": "WeaponSlots", "value": "Hybrid" } },
+    { "screenshot": { "name": "stock_list_hybrid" } },
+  ],
+}

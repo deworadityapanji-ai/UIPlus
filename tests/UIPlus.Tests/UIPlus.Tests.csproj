@@ -7,8 +7,15 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../UIPlus/Hangar/HangarListOptions.cs" Link="HangarListOptions.cs" />
+    <Compile Include="../../UIPlus/Hangar/HangarBottomOptions.cs" Link="HangarBottomOptions.cs" />
+    <Compile Include="../../UIPlus/Hangar/WeaponPickerOptions.cs" Link="WeaponPickerOptions.cs" />
+    <Compile Include="../../UIPlus/Hangar/LiveryPickerOptions.cs" Link="LiveryPickerOptions.cs" />
+    <Compile Include="../../UIPlus/Hangar/PylonLayout.cs" Link="PylonLayout.cs" />
+    <Compile Include="../../UIPlus/Hangar/LoadoutPresets.cs" Link="LoadoutPresets.cs" />
     <Compile Include="../../UIPlus/Helpers/HudAttachment.cs" Link="HudAttachment.cs" />
     <Compile Include="../../UIPlus/Helpers/HudViewPolicy.cs" Link="HudViewPolicy.cs" />
+    <Compile Include="../../UIPlus/Helpers/MissionSpeaker.cs" Link="MissionSpeaker.cs" />
     <Compile Include="../../UIPlus/Helpers/CapacitorReadout.cs" Link="CapacitorReadout.cs" />
     <Compile Include="../../UIPlus/Helpers/KillFeedFilter.cs" Link="KillFeedFilter.cs" />
     <Compile Include="../../UIPlus/Helpers/PusherThrottle.cs" Link="PusherThrottle.cs" />

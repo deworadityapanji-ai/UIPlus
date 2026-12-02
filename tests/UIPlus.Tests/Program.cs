@@ -1,4 +1,5 @@
 using UnityEngine;
+using UIPlus.Hangar;
 using UIPlus.Helpers;
 using UIPlus.Menu;
 
@@ -25,6 +26,40 @@ void Near(float actual, float expected, string description)
 }
 
 HudCameraView noseView = HudViewPolicy.Resolve(HudCameraView.Other, hudViewShowing: true);
+Expect(HudViewPolicy.HasRwrMapLayout(true, true, false, 300f, 300f), true,
+    "RWR keeps using the laid-out 300 px map bounds during a renderer-only map disable");
+Expect(HudViewPolicy.HasRwrMapLayout(true, true, false, 300f, 300f) &&
+    !HudViewPolicy.HasRwrMapLayout(false, true, false, 300f, 300f) &&
+    !HudViewPolicy.HasRwrMapLayout(true, false, false, 300f, 300f) &&
+    !HudViewPolicy.HasRwrMapLayout(true, true, true, 300f, 300f) &&
+    !HudViewPolicy.HasRwrMapLayout(true, true, false, 0f, 300f) &&
+    !HudViewPolicy.HasRwrMapLayout(true, true, false, 300f, 10f), true,
+    "RWR map placement requires an enabled HUD anchor, minimised map and usable dimensions");
+foreach (bool active in new[] { false, true })
+    foreach (bool custom in new[] { false, true })
+        foreach (bool shown in new[] { false, true })
+            foreach (bool maximized in new[] { false, true })
+                foreach (bool hidden in new[] { false, true })
+                    Expect(HudViewPolicy.HoldsCustomLayout(active, custom, shown, maximized, hidden),
+                        active && custom && shown && !maximized && !hidden,
+                        $"Custom layout render guard active={active}, custom={custom}, view={shown}, map={maximized}, hidden={hidden}");
+void Speaker(string line, string speaker, string body)
+{
+    UIPlus.Helpers.MissionSpeaker.TrySplit(line, out string s, out string b);
+    Expect(s == speaker && b == body, true, $"mission speaker: '{line}' -> '{s}' / '{b}'");
+}
+Speaker("[Overlord] Bandits inbound", "Overlord", "Bandits inbound");
+Speaker("Overlord: Bandits inbound", "Overlord", "Bandits inbound");
+Speaker("Overlord : Bandits inbound", "Overlord", "Bandits inbound");
+Speaker("Sky Eye 2: Cleared hot", "Sky Eye 2", "Cleared hot");
+Speaker("Mission starts at 12:30", "", "Mission starts at 12:30");
+Speaker("See https://example.org now", "", "See https://example.org now");
+Speaker("Well. That went badly: retreat", "", "Well. That went badly: retreat");
+Speaker("This is a very long sentence before a colon: text", "", "This is a very long sentence before a colon: text");
+Speaker("Overlord:", "", "Overlord:");
+Speaker("[] nothing", "", "[] nothing");
+Speaker("Plain line", "", "Plain line");
+
 Expect(HudViewPolicy.Shows(noseView, chase: false, orbit: false, cockpit: false, hudView: true), true,
     "ArcadeCam HUD view shows the HUD independently of the chase setting");
 Expect(HudViewPolicy.AttachesToCamera(noseView, chase: false, hudView: true), true,
@@ -178,6 +213,365 @@ Expect(petals.SequenceEqual(Enumerable.Range(0, 8)), true, "A full star gives ev
 WeaponStarLayout.Assign(Enumerable.Range(0, 10).ToArray(), 1, true, true, petals);
 Expect(petals.SequenceEqual(new[] { 8, 9, 0, 1, 2, 3, 4, 5 }), true,
     "Large loadouts retain the same selected-centred weapon window");
+
+Expect(HangarListOptions.SearchKey(" MiG–21 k ") == "MIG21K", true, "Hangar search ignores case, dashes and spaces");
+string query = HangarListOptions.SearchKey("mig21");
+Expect(HangarListOptions.Matches("MIG21K", "FISHBED", query), true, "Hangar search matches partial codes");
+Expect(HangarListOptions.Matches("FS12", "REVOKER", "VOKE"), true, "Hangar search matches full names");
+Expect(HangarListOptions.Matches("FS12", "REVOKER", ""), true, "Empty hangar search matches every tile");
+string[] filtered = new[] { "Mig-21K", "FS-12", "MiG-21B" }.Where(code =>
+    HangarListOptions.Matches(HangarListOptions.SearchKey(code), "", query)).ToArray();
+Expect(filtered.SequenceEqual(new[] { "Mig-21K", "MiG-21B" }), true, "Filtering preserves vanilla ordering");
+Expect(HangarListOptions.SearchAction(false, true, true, 3) == HangarSearchAction.None, true, "Unfocused search ignores keys");
+Expect(HangarListOptions.SearchAction(true, true, true, 3) == HangarSearchAction.Clear, true, "Focused Esc clears search before Enter");
+Expect(HangarListOptions.SearchAction(true, false, true, 3) == HangarSearchAction.SelectFirst, true, "Enter selects first visible match");
+Expect(HangarListOptions.SearchAction(true, false, true, 0) == HangarSearchAction.None, true, "Enter with no matches selects nothing");
+Expect(HangarListOptions.EffectiveStyle(HangarListStyle.CompactGrid, false, true) == HangarListStyle.CompactGrid, true, "Compact grid requires the stock inventory");
+Expect(HangarListOptions.EffectiveStyle(HangarListStyle.CompactGrid, true, true) == HangarListStyle.Vanilla, true, "New Loadouts takes priority over Compact grid");
+Expect(HangarListOptions.EffectiveStyle(HangarListStyle.CompactGrid, false, false) == HangarListStyle.Vanilla, true, "Replacement grids stay vanilla");
+Expect(HangarListOptions.EffectiveStyle(HangarListStyle.Vanilla, false, true) == HangarListStyle.Vanilla, true, "Vanilla does not build a custom grid");
+Expect(HangarListOptions.DefaultStyle == HangarListStyle.SideListRank, true, "New installs default to Side list by rank");
+Expect(HangarListOptions.EffectiveStyle((HangarListStyle)4, false, true) == HangarListStyle.Vanilla, true, "Unimplemented styles fall back to Vanilla");
+Expect(HangarListOptions.EffectiveStyle(HangarListStyle.SideListRole, false, true) == HangarListStyle.SideListRank,
+    true, "A saved role list loads as Side list by rank");
+Expect(HangarListOptions.ReleasedStyles.SequenceEqual(new[] { HangarListStyle.Vanilla, HangarListStyle.CompactGrid, HangarListStyle.SideListRank }) &&
+    HangarListOptions.ReleasedStyles.All(style => HangarListOptions.ReleasedStyle(style) == style),
+    true, "Only the three released hangar styles are offered and retained");
+Expect(HangarListOptions.EffectiveStyle(HangarListStyle.SideListRole, true, true) == HangarListStyle.Vanilla,
+    true, "Migrated role-list selections still respect compatibility fallback");
+Expect(HangarListOptions.RoleOf(HangarUnitKind.Aircraft, 0.8f, 0.3f, 0f) == HangarRole.Fighter, true, "Mostly anti-air aircraft are fighters");
+Expect(HangarListOptions.RoleOf(HangarUnitKind.Aircraft, 0.2f, 0.9f, 0f) == HangarRole.Attack, true, "Mostly anti-surface aircraft are strike and attack");
+Expect(HangarListOptions.RoleOf(HangarUnitKind.Aircraft, 0f, 0.9f, 1f) == HangarRole.Bomber, true, "Strategic anti-surface aircraft are bombers");
+Expect(HangarListOptions.RoleOf(HangarUnitKind.Aircraft, 0f, 0f, 0f) == HangarRole.Support, true, "Aircraft without role weights are support and transport");
+Expect(HangarListOptions.RoleOf(HangarUnitKind.Helicopter, 0.9f, 0f, 0f) == HangarRole.Helicopter, true, "Helicopters group together whatever their weapons");
+Expect(HangarListOptions.RoleOf(HangarUnitKind.Sea, 0f, 1f, 0f) == HangarRole.Sea, true, "Ships group together");
+foreach (var stockRole in new (string Name, float Air, float Ground, float Radar, HangarRole Expected)[]
+{
+    ("Vortex", 1f, 0.456f, 0.328f, HangarRole.Fighter),
+    ("Revoker", 1f, 0.456f, 0.328f, HangarRole.Fighter),
+    ("Ifrit", 1f, 0.456f, 0.328f, HangarRole.Fighter),
+    ("Medusa", 0.36f, 0.312f, 1f, HangarRole.ElectronicWarfare),
+    ("Cricket", 0.44f, 0.56f, 0f, HangarRole.Multirole),
+    ("Compass", 0.624f, 0.64f, 0f, HangarRole.Multirole),
+    ("Vagrant", 0.624f, 0.64f, 0f, HangarRole.Multirole),
+    ("Brawler", 0.3f, 0.8f, 0f, HangarRole.Attack),
+    ("Tarantula (fixed-wing kind)", 0.272f, 0.896f, 0f, HangarRole.Attack),
+    ("Darkreach", 0f, 1f, 0f, HangarRole.Bomber),
+    ("Alkyon AB-4", 0.7f, 1f, 0f, HangarRole.Bomber),
+})
+    Expect(HangarListOptions.RoleOf(HangarUnitKind.Aircraft, stockRole.Air, stockRole.Ground, 0f, stockRole.Radar) ==
+        stockRole.Expected, true, stockRole.Name + " groups by its stock role weights");
+Expect(HangarListOptions.RoleOf(HangarUnitKind.Helicopter, 0.272f, 0.896f, 0f) == HangarRole.Helicopter &&
+    HangarListOptions.RoleOf(HangarUnitKind.Ground, 0f, 1f, 1f, 1f) == HangarRole.Ground, true,
+    "Helicopters and ground vehicles keep their kind before role weights are considered");
+Expect(HangarListOptions.RoleOf(HangarUnitKind.Aircraft, 0.01f, 0.01f, 1f, 1f) == HangarRole.Support &&
+    HangarListOptions.RoleOf(HangarUnitKind.Aircraft, 1f, 1f, 1f, 0.9f) == HangarRole.ElectronicWarfare &&
+    HangarListOptions.RoleOf(HangarUnitKind.Aircraft, 0.5f, 0.95f, 0f) == HangarRole.Bomber &&
+    HangarListOptions.RoleOf(HangarUnitKind.Aircraft, 0.49f, 0.7f, 0f) == HangarRole.Attack &&
+    HangarListOptions.RoleOf(HangarUnitKind.Aircraft, 0.5f, 0.7f, 0f) == HangarRole.Multirole, true,
+    "Role thresholds and precedence match support, EW, bomber, attack and multirole rules");
+var roleOverrides = HangarListOptions.ParseRoleOverrides(" ab-4 = Support; FS-12=Attack; bad; =Bomber; X=99; Y=wat; Z=Fighter,Attack; fs-12=Multirole; Fancy Jet=ElectronicWarfare");
+Expect(roleOverrides.Count == 3 &&
+    HangarListOptions.OverrideRole(roleOverrides, "AB-4", "Alkyon AB-4", HangarRole.Bomber) == HangarRole.Support &&
+    HangarListOptions.OverrideRole(roleOverrides, "fs-12", "Revoker", HangarRole.Fighter) == HangarRole.Multirole &&
+    HangarListOptions.OverrideRole(roleOverrides, "MOD", "fancy jet", HangarRole.Support) == HangarRole.ElectronicWarfare &&
+    HangarListOptions.OverrideRole(roleOverrides, "OTHER", "Other", HangarRole.Attack) == HangarRole.Attack,
+    true, "Role overrides ignore malformed entries and use case-insensitive code or name matches");
+Expect(HangarListOptions.ParseRoleOverrides(null!).Count == 0, true, "Missing role overrides use automatic classification");
+var rankFolds = HangarListOptions.ParseFolded(" 3,0,3,bad,-1,2.5", false);
+Expect(rankFolds.SetEquals(new[] { 0, 3 }) && HangarListOptions.SerializeFolded(rankFolds, false) == "0,3",
+    true, "Folded ranks parse tolerantly, deduplicate and serialize in rank order");
+var roleFolds = HangarListOptions.ParseFolded("bomBer,ElectronicWarfare,Bomber,0,nope", true);
+string roleFoldText = HangarListOptions.SerializeFolded(roleFolds, true);
+Expect(roleFoldText == "Bomber,ElectronicWarfare" &&
+    HangarListOptions.ParseFolded(roleFoldText, true).SetEquals(roleFolds), true,
+    "Role folds persist by enum name and survive a round trip");
+Expect(HangarListOptions.ParseFolded(null!, false).Count == 0 &&
+    HangarListOptions.SerializeFolded(Array.Empty<int>(), true) == "", true, "Empty fold sets leave all groups open");
+int[] foldGroups = { 0, 0, 1, 3, 3, 4 };
+Expect(HangarListOptions.VisibleRows(foldGroups, rankFolds, false).SequenceEqual(new[] { false, false, true, false, false, true }),
+    true, "Folding hides every row in its group while retaining rows in other groups");
+Expect(HangarListOptions.VisibleRows(foldGroups, rankFolds, true).All(v => v) &&
+    rankFolds.SetEquals(new[] { 0, 3 }) &&
+    HangarListOptions.VisibleRows(foldGroups, rankFolds, false).Count(v => v) == 2, true,
+    "Search temporarily ignores folds and clearing search restores them");
+var foldedLayout = HangarListOptions.FoldLayout(foldGroups, rankFolds, false, 36f, 30f, out float foldedHeight);
+Expect(foldedLayout.Length == 6 && foldedLayout[2].HeaderTop == 30f && foldedLayout[2].RowTop == 60f &&
+    foldedLayout[3].HeaderTop == 96f && foldedLayout[5].HeaderTop == 126f && foldedHeight == 192f,
+    true, "Folded groups retain headers and consume no hidden-row spacing");
+var searchLayout = HangarListOptions.FoldLayout(foldGroups, rankFolds, true, 36f, 30f, out float searchHeight);
+Expect(searchLayout.All(row => row.Visible) && searchHeight == 336f, true,
+    "Search layout includes the full matching roster and all group headers");
+var emptyFoldLayout = HangarListOptions.FoldLayout(Array.Empty<int>(), rankFolds, false, 36f, 30f, out float emptyHeight);
+Expect(emptyFoldLayout.Length == 0 && emptyHeight == 0f, true, "Empty search results have zero content height");
+var byRole = HangarListOptions.ByKey(new[] { ("UH-90", 3 * 1000 + 1), ("F-99", 0 * 1000 + 2), ("A-19", 1 * 1000 + 2), ("CI-22", 0 * 1000 + 0) }, r => r.Item2);
+Expect(string.Join(",", byRole.Select(r => r.Item1)) == "CI-22,F-99,A-19,UH-90", true, "Side list by role orders groups, then rank within a group");
+Expect(WeaponPickerOptions.Category(true, true, false, false, false, false, false, 0.9f, 0.1f) == WeaponCategory.AirToAir, true, "Anti-air missiles are air-to-air");
+Expect(WeaponPickerOptions.Category(true, true, false, false, false, false, false, 0.1f, 0.9f) == WeaponCategory.AirToGround, true, "Anti-surface missiles are air-to-ground");
+Expect(WeaponPickerOptions.Category(true, false, false, true, false, false, false, 0f, 1f) == WeaponCategory.Bombs, true, "Glide bombs are bombs");
+Expect(WeaponPickerOptions.Category(true, false, false, false, false, true, false, 1f, 1f) == WeaponCategory.Guns, true, "Lasers sit with the guns");
+Expect(WeaponPickerOptions.Category(false, false, false, false, false, false, false, 0f, 0f) == WeaponCategory.Other, true, "Mounts without weapon info (tanks, pods) are Other");
+var weaponKeys = new List<(string, WeaponCategory?)> { ("EMPTY", null), ("AAM29SCYTHE", WeaponCategory.AirToAir), ("AGM48X2", WeaponCategory.AirToGround), ("AAM36SCIMITAR", WeaponCategory.AirToAir) };
+Expect(string.Join(",", WeaponPickerOptions.Visible(weaponKeys, -1, "")) == "0,1,2,3", true, "All tab shows every option in the stock order");
+Expect(string.Join(",", WeaponPickerOptions.Visible(weaponKeys, (int)WeaponCategory.AirToAir, "")) == "0,1,3", true, "A tab filters by category and keeps Empty");
+Expect(string.Join(",", WeaponPickerOptions.Visible(weaponKeys, -1, HangarListOptions.SearchKey("scim"))) == "0,3", true, "Search filters by name and keeps Empty");
+Expect(WeaponPickerOptions.Step(-1, 1, 5) == 0 && WeaponPickerOptions.Step(4, 1, 5) == 4 && WeaponPickerOptions.Step(0, -8, 5) == 0, true, "Weapon picker arrows clamp at the ends");
+Expect(WeaponPickerOptions.DefaultStyle == WeaponPickerStyle.Popup, true, "Weapon picker defaults to Popup");
+var stockColumn = new HangarBottomOptions.Span(0f, 283f);
+var wideColumn = HangarBottomOptions.LeftColumn(0f, 380f);
+Expect(wideColumn.Left == 0f && wideColumn.Width == 380f, true, "The bottom column matches the side list width");
+var middle = HangarBottomOptions.Middle(new HangarBottomOptions.Span(286f, 1641f), stockColumn, wideColumn, 1637f);
+Expect(middle.Left == 383f && middle.Right == 1637f, true, "The middle keeps its stock gutter and stops at the stats");
+var bottomInset = HangarBottomOptions.KeepInsets(new HangarBottomOptions.Span(6f, 278f), stockColumn, wideColumn);
+Expect(bottomInset.Left == 6f && bottomInset.Right == 375f, true, "Livery and BACK retain both stock insets");
+Near(HangarBottomOptions.SlotScale(1244f, 8, 6f, 16f, 1600f), 1186f / 1600f, "Overflow shrinks all slots proportionally");
+Near(HangarBottomOptions.SlotScale(1244f, 4, 6f, 16f, 1000f), 1f, "Slots retain stock widths when they fit");
+Near(HangarBottomOptions.SlotScale(10f, 4, 6f, 16f, 1000f), 0f, "Slot shrink never returns negative widths");
+var parentSpan = new HangarBottomOptions.Span(-960f, 960f);
+var stockX = HangarBottomOptions.Horizontal.Fit(new HangarBottomOptions.Span(-960f, -677f), parentSpan, 0f, 0f, 0.5f, 1f);
+var widenedX = HangarBottomOptions.Horizontal.Fit(HangarBottomOptions.LeftColumn(-960f, 380f), parentSpan, 0f, 0f, 0.5f, 1f);
+Expect(widenedX.WithVertical(-44f, 220f) == (190f, -44f, 380f, 220f) &&
+    stockX.WithVertical(-44f, 220f) == (141.5f, -44f, 283f, 220f), true,
+    "The captured horizontal layout restores stock geometry without changing live Y values");
+var stretchedX = HangarBottomOptions.Horizontal.Fit(new HangarBottomOptions.Span(-574f, 676f),
+    parentSpan, 0f, 1f, 0.5f, 1f);
+Expect(stretchedX.WithVertical(0f, 118f) == (51f, 0f, -670f, 118f), true,
+    "The middle uses its existing stretch anchors and stock height");
+Expect(HangarBottomOptions.PresetFit(73f) == (73f, 25f, true) &&
+    HangarBottomOptions.PresetFit(48f) == (48f, 20f, false) &&
+    HangarBottomOptions.PresetFit(-5f) == (0f, 0f, false), true,
+    "Presets fit above BACK and drop the hint in tighter layouts");
+Expect(Enum.TryParse("Popup", out WeaponPickerStyle popupStyle) && popupStyle == WeaponPickerStyle.Popup &&
+    Enum.TryParse("FullBrowser", out WeaponPickerStyle browserStyle) && browserStyle == WeaponPickerStyle.FullBrowser,
+    true, "Both weapon picker styles parse by their config names");
+foreach (bool markersOnly in new[] { false, true })
+    foreach (bool picker in new[] { false, true })
+        foreach (WeaponPickerStyle style in Enum.GetValues<WeaponPickerStyle>())
+            Expect(WeaponPickerOptions.HideStockInfo(markersOnly, picker, style),
+                markersOnly && picker && style == WeaponPickerStyle.FullBrowser, $"Stock info rule for markers={markersOnly}, picker={picker}, {style}");
+Expect(WeaponPickerOptions.CardColumns(100f) == 1 && WeaponPickerOptions.CardColumns(317f) == 1 &&
+    WeaponPickerOptions.CardColumns(318f) == 2 && WeaponPickerOptions.CardColumns(690f) == 4,
+    true, "Browser fits cards and gaps without requiring two columns on narrow screens");
+var cardCells = WeaponPickerOptions.CardCells(new[]
+{
+    (0, WeaponSection.Empty), (1, WeaponSection.Favourites), (2, WeaponSection.Favourites), (3, WeaponSection.Favourites),
+    (4, WeaponSection.Standard), (5, WeaponSection.All), (6, WeaponSection.All)
+}, 2);
+Expect(cardCells.SequenceEqual(new[] { (0, 0), (1, 0), (1, 1), (2, 0), (3, 0), (4, 0), (4, 1) }),
+    true, "Browser cards start fresh rows at section boundaries");
+Expect(WeaponPickerOptions.MoveCard(cardCells, 1, 1, 0) == 2 &&
+    WeaponPickerOptions.MoveCard(cardCells, 2, 1, 0) == 2 && WeaponPickerOptions.MoveCard(cardCells, 1, -1, 0) == 1,
+    true, "Browser left and right stay on the current row");
+Expect(WeaponPickerOptions.MoveCard(cardCells, 2, 0, 1) == 3 &&
+    WeaponPickerOptions.MoveCard(cardCells, 2, 0, -1) == 0 && WeaponPickerOptions.MoveCard(cardCells, 4, 0, -2) == 1,
+    true, "Browser vertical movement skips headers and uses the nearest column on partial rows");
+Expect(WeaponPickerOptions.MoveCard(cardCells, 0, 0, 7) == 5 &&
+    WeaponPickerOptions.MoveCard(cardCells, -1, 0, -1) == 6 &&
+    WeaponPickerOptions.MoveCard(Array.Empty<(int, int)>(), -1, 0, 1) == -1,
+    true, "Browser navigation clamps page movement and handles an unset or empty cursor");
+Expect(WeaponPickerOptions.PanelHeight(200, 1f) <= WeaponPickerOptions.MaxHeight, true, "A long weapon list caps its height and scrolls");
+Expect(LiveryPickerOptions.Classify(0) == LiveryTab.Official &&
+    LiveryPickerOptions.Classify(1) == LiveryTab.Custom &&
+    LiveryPickerOptions.Classify(2) == LiveryTab.Workshop &&
+    LiveryPickerOptions.Classify(99) == LiveryTab.All, true, "Livery source tabs match the game key types");
+var liveryEntries = new[]
+{
+    (LiveryPickerOptions.SearchKey("Série bleue"), LiveryTab.Workshop),
+    (LiveryPickerOptions.SearchKey("ÉtÉ"), LiveryTab.Official),
+    (LiveryPickerOptions.SearchKey("Bleu pâle"), LiveryTab.Custom),
+    (LiveryPickerOptions.SearchKey("Étoile"), LiveryTab.Official),
+    (LiveryPickerOptions.SearchKey("De\u0301sert"), LiveryTab.Workshop),
+};
+Expect(LiveryPickerOptions.Counts(liveryEntries).SequenceEqual(new[] { 2, 2, 1 }) &&
+    LiveryPickerOptions.Counts(liveryEntries.Take(1).ToArray()).SequenceEqual(new[] { 0, 1, 0 }),
+    true, "Livery tab counts include zero-entry tabs so the view can omit them");
+var visibleLiveries = new List<int>();
+LiveryPickerOptions.Filter(liveryEntries, LiveryTab.All, "", visibleLiveries);
+Expect(visibleLiveries.SequenceEqual(new[] { 1, 3, 0, 4, 2 }), true,
+    "ALL groups Official, Workshop and Custom in stock order within each group");
+int liveryCursor = LiveryPickerOptions.Move(1, visibleLiveries.Count, 1, home: false, end: false);
+Expect(LiveryPickerOptions.StockIndex(visibleLiveries, liveryCursor) == 0 &&
+    LiveryPickerOptions.StockIndex(visibleLiveries, visibleLiveries.IndexOf(3)) == 3, true,
+    "Crossing a header selects the next row and returns its original dropdown index");
+Expect(LiveryPickerOptions.Move(2, visibleLiveries.Count, 0, home: true, end: false) == 0 &&
+    LiveryPickerOptions.Move(2, visibleLiveries.Count, 0, home: false, end: true) == 4 &&
+    LiveryPickerOptions.Move(2, visibleLiveries.Count, 8, home: false, end: false) == 4 &&
+    LiveryPickerOptions.Move(2, visibleLiveries.Count, -8, home: false, end: false) == 0,
+    true, "Home, End and page navigation clamp to actual livery rows");
+LiveryPickerOptions.Filter(liveryEntries, LiveryTab.All, LiveryPickerOptions.SearchKey("desert"), visibleLiveries);
+Expect(visibleLiveries.SequenceEqual(new[] { 4 }), true, "Live search matches decomposed accents, case and substrings");
+LiveryPickerOptions.Filter(liveryEntries, LiveryTab.Workshop, LiveryPickerOptions.SearchKey("BLEU"), visibleLiveries);
+Expect(visibleLiveries.SequenceEqual(new[] { 0 }), true, "Search is constrained to the active livery source tab");
+LiveryPickerOptions.Filter(liveryEntries, LiveryTab.Custom, LiveryPickerOptions.SearchKey("etoile"), visibleLiveries);
+Expect(visibleLiveries.Count == 0 && LiveryPickerOptions.StockIndex(visibleLiveries, 0) == -1 &&
+    LiveryPickerOptions.Move(-1, visibleLiveries.Count, 8, home: false, end: false) == -1,
+    true, "An empty result list has no selectable stock index");
+Expect(PylonLayout.DefaultStyle == WeaponSlotStyle.Hybrid, true, "Weapon slots default to Hybrid");
+Expect(PylonLayout.DefaultLabelStyle == PylonLabelStyle.NearPylons &&
+    Enum.TryParse("BesideAircraft", true, out PylonLabelStyle labelStyle) && labelStyle == PylonLabelStyle.BesideAircraft,
+    true, "Near pylons is the default and columns remain available");
+Expect(PylonLayout.Side(35f, 2f, 1f, PylonSide.None) == PylonSide.Right &&
+    PylonLayout.Side(22f, 2f, 1f, PylonSide.Right) == PylonSide.Right &&
+    PylonLayout.Side(12f, -4f, 1f, PylonSide.Above) == PylonSide.Above &&
+    PylonLayout.Side(12f, -15f, 1f, PylonSide.Above) == PylonSide.Below,
+    true, "Pylon labels hold side and vertical choices through their centre dead bands");
+var nearSafe = new PylonLayout.Box(100f, 80f, 720f, 480f);
+var nearObstacles = new[]
+{
+    new PylonLayout.Box(430f, 240f, 26f, 26f),
+    new PylonLayout.Box(470f, 270f, 24f, 24f),
+    new PylonLayout.Box(530f, 160f, 94f, 118f),
+};
+var nearPlaced = new List<PylonLayout.Box>();
+var nearRepeat = new List<PylonLayout.Box>();
+var rightSafe = PylonLayout.OnSide(nearSafe, 443f, 253f, 13f, PylonSide.Right);
+Near(rightSafe.X, 456f, "Right callout placement reserves clearance from the anchor");
+var denseDesired = PylonLayout.Near(443f, 253f, 120f, 34f, 54f, PylonSide.Right);
+for (int i = 0; i < 12; i++)
+{
+    bool fit = PylonLayout.TryNear(denseDesired, rightSafe, nearObstacles, nearPlaced, 4f, out var first);
+    bool repeat = PylonLayout.TryNear(denseDesired, rightSafe, nearObstacles, nearRepeat, 4f, out var second);
+    Expect(fit && repeat && PylonLayout.Fits(first, rightSafe, nearObstacles, nearPlaced, 4f),
+        true, "A dense callout avoids labels, UI obstacles and marker dots");
+    Expect(first.X == second.X && first.Y == second.Y, true, "Near-pylon placement is deterministic");
+    if (fit) nearPlaced.Add(first);
+    if (repeat) nearRepeat.Add(second);
+}
+Expect(PylonLayout.TryNear(new PylonLayout.Box(-1000f, 1200f, 120f, 34f), nearSafe,
+    Array.Empty<PylonLayout.Box>(), Array.Empty<PylonLayout.Box>(), 4f, out var nearClamped) &&
+    nearClamped.X == nearSafe.X && nearClamped.Top == nearSafe.Top, true, "Callouts clamp to the visible safe area");
+var nearSmooth = PylonLayout.Damp(new PylonLayout.Box(0f, 0f, 120f, 34f),
+    new PylonLayout.Box(80f, 40f, 120f, 34f), 0.08f);
+Expect(nearSmooth.X > 45f && nearSmooth.X < 55f, true, "Damping follows a new label position without an immediate jump");
+Expect(Enum.TryParse("PylonMarkersOnly", true, out WeaponSlotStyle slotsStyle) &&
+    PylonLayout.Effective(slotsStyle, picker: true, available: true) == WeaponSlotStyle.PylonMarkersOnly &&
+    PylonLayout.Effective(slotsStyle, picker: false, available: true) == WeaponSlotStyle.Hybrid,
+    true, "Markers-only keeps the stock bar if the picker is disabled");
+Expect(PylonLayout.Effective(WeaponSlotStyle.Hybrid, picker: true, available: false) == WeaponSlotStyle.BottomBar &&
+    PylonLayout.Effective((WeaponSlotStyle)99, picker: true, available: true) == WeaponSlotStyle.BottomBar,
+    true, "Unavailable or invalid marker styles use the stock bar");
+Expect(PylonLayout.State(false, false) == PylonState.Empty && PylonLayout.State(true, false) == PylonState.Loaded &&
+    PylonLayout.State(false, true) == PylonState.Blocked && PylonLayout.State(true, true) == PylonState.Blocked,
+    true, "Pylon blockage takes precedence over whether the hardpoint is loaded");
+Expect(PylonLayout.IsLeft(399f, 400f) && !PylonLayout.IsLeft(400f, 400f) && !PylonLayout.IsLeft(700f, 400f),
+    true, "Callouts split at the aircraft's projected centre");
+float[] pylonY = { -30f, 31f, 31f, 33f, 300f };
+float[] placedY = new float[pylonY.Length];
+PylonLayout.Arrange(pylonY, placedY, pylonY.Length, 15f, 120f, 24f);
+Expect(placedY.SequenceEqual(new[] { 15f, 39f, 63f, 87f, 120f }), true,
+    "Pylon labels keep marker order, minimum pitch and screen bounds even when clustered");
+PylonLayout.Arrange(new[] { 190f, 200f, 205f }, placedY, 3, 40f, 160f, 30f);
+Expect(placedY.Take(3).SequenceEqual(new[] { 100f, 130f, 160f }), true,
+    "A cluster at the top is moved down starting with the lowest marker");
+Near(PylonLayout.PlateHeight(116f, 5, 38f, 4f), 20f, "Crowded columns shrink plates before violating their spacing");
+Near(PylonLayout.PlateHeight(240f, 3, 38f, 4f), 38f, "Spacious columns keep the nominal plate size");
+var sections = WeaponPickerOptions.Sections(new[] { 0, 1, 2, 3, 4, 5 },
+    new[] { (true, false, false), (false, false, false), (false, false, true), (false, true, true),
+        (false, false, false), (false, false, true) });
+Expect(sections.SequenceEqual(new[]
+{
+    (0, WeaponSection.Empty), (3, WeaponSection.Favourites), (2, WeaponSection.Standard),
+    (5, WeaponSection.Standard), (1, WeaponSection.All), (4, WeaponSection.All),
+}), true, "Picker sections keep stock order and a favourite that is also standard appears only once");
+int afterEmpty = WeaponPickerOptions.Step(0, 1, sections.Count);
+Expect(sections.ElementAtOrDefault(afterEmpty) == (3, WeaponSection.Favourites), true,
+    "Cursor advances directly to the next weapon across a section header");
+Expect(WeaponPickerOptions.Sections(new[] { 0, 2 }, new[] { (true, false, false), (false, true, false), (false, false, true) })
+    .SequenceEqual(new[] { (0, WeaponSection.Empty), (2, WeaponSection.Standard) }), true,
+    "Picker filters leave no header for a section without surviving weapons");
+
+try
+{
+    var preset = new PresetData { Weapons = new[] { "gun", null!, "pod" }, Fuel = 0.7f,
+        LiveryKey = "Workshop:42", LiveryLabel = "Test skin" };
+    var file = new PresetFile();
+    file.Aircraft["airframe"] = new AircraftPresets { LastUsed = preset, Named = new() { ["Config"] = preset } };
+    file.Favourites.Add("pod");
+    using var json = new MemoryStream();
+    LoadoutPresets.Write(json, file);
+    json.Position = 0;
+    bool decoded = LoadoutPresets.Read(json, out PresetFile reloaded);
+    Expect(decoded && reloaded.Favourites.SequenceEqual(new[] { "pod" }) &&
+        reloaded.Aircraft.TryGetValue("airframe", out AircraftPresets? group) &&
+        group.Named.TryGetValue("Config", out PresetData? cfg) &&
+        LoadoutPresets.Matches(group.LastUsed, preset) && LoadoutPresets.Matches(cfg, preset), true,
+        "Preset JSON round-trips named presets, Last used, empty slots, liveries and favourites");
+    using var corrupt = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("{broken"));
+    Expect(!LoadoutPresets.Read(corrupt, out PresetFile recovered) && recovered.Aircraft.Count == 0 &&
+        recovered.Favourites.Count == 0, true, "A corrupt preset file yields an empty store");
+    Expect(LoadoutPresets.Name(" last USED ") == "" && LoadoutPresets.Name(" Patrol ") == "Patrol" &&
+        LoadoutPresets.LastUsedName == "LAST USED", true, "Last used is reserved separately from saved names");
+    Expect(LoadoutPresets.ResolveLivery(preset, new[] { "Workshop:42" }, new[] { "Renamed" }) == 0 &&
+        LoadoutPresets.ResolveLivery(preset, new[] { "AppData:other" }, new[] { "Other" }) == -1 &&
+        LoadoutPresets.ResolveLivery(preset, new[] { "AppData:import" }, new[] { "Test skin" }) == 0,
+        true, "Livery resolution prefers stable ID, falls back to label, or leaves the current livery");
+    var reordered = new PresetData { LiveryKey = "Builtin:0", LiveryLabel = "Blue" };
+    Expect(LoadoutPresets.ResolveLivery(reordered, new[] { "Builtin:0", "Builtin:1" }, new[] { "Red", "Blue" }) == 1,
+        true, "Built-in livery renumbering falls back to its saved label");
+
+    IReadOnlyList<string>[] offered = { new[] { "", "gun", "pod" }, new[] { "", "pod" }, new[] { "", "tank" } };
+    IReadOnlyList<byte>[] blockers = { Array.Empty<byte>(), Array.Empty<byte>(), new byte[] { 0 } };
+    var plan = LoadoutPresets.Plan(new[] { "gun", "unavailable", "tank" }, offered, new[] { 0, 0, 0 },
+        new[] { "pod", "pod", "" }, blockers, new[] { false, true, false });
+    Expect(plan.Choices.SequenceEqual(new[] { 1, 0, 0 }) && plan.Missing.SequenceEqual(new[] { false, true, true }) &&
+        plan.ClearFirst.SequenceEqual(new[] { false, true, false }) && plan.SplitPair.SequenceEqual(new[] { true, false, false }),
+        true, "A missing or blocked weapon maps to Empty, splitting the symmetry pair as needed");
+    var split = LoadoutPresets.Plan(new[] { "gun", "pod" }, offered, new[] { 0, 0, 0 },
+        new[] { "pod", "pod", "" }, blockers, new[] { false, true, false });
+    Expect(split.Choices.SequenceEqual(new[] { 1, 1, 0 }) && split.SplitPair.FirstOrDefault(),
+        true, "A split pair keeps two different offered mounts");
+    var linked = LoadoutPresets.Plan(new[] { "pod", "pod" }, offered, new[] { 0, 0, 0 },
+        new[] { "", "", "" }, blockers, new[] { false, true, false });
+    Expect(linked.Choices.SequenceEqual(new[] { 2, 1, 0 }) && !linked.SplitPair.Any(value => value),
+        true, "A linked pair matches by mount key even when dropdown indices differ");
+    var clearBlocker = LoadoutPresets.Plan(new[] { "", "", "tank" }, offered, new[] { 0, 0, 0 },
+        new[] { "pod", "pod", "" }, blockers, new[] { false, true, false });
+    Expect(clearBlocker.ClearFirst.SequenceEqual(new[] { true, true, false }) && clearBlocker.Choices.SequenceEqual(new[] { 0, 0, 1 }),
+        true, "Already loaded blockers are cleared before selecting a newly legal slot");
+}
+catch (Exception error)
+{
+    Fail($"Preset tests could not complete: {error.Message}");
+}
+Expect(HangarListOptions.EffectiveStyle(HangarListStyle.SideListRank, false, true) == HangarListStyle.SideListRank, true, "Side list by rank builds on the stock inventory");
+Expect(HangarListOptions.EffectiveStyle(HangarListStyle.SideListRank, true, true) == HangarListStyle.Vanilla, true, "New Loadouts takes priority over the side list");
+var ranked = HangarListOptions.ByRank(new[] { ("NIMROD", 3), ("B-2", 0), ("A6M2", 3), ("CI-22", 0), ("F-99", 1) }, r => r.Item2);
+Expect(string.Join(",", ranked.Select(r => r.Item1)) == "B-2,CI-22,F-99,NIMROD,A6M2", true, "Side list groups by rank and keeps the game's order within a rank");
+Expect(HangarListOptions.SideBottom <= 862f, true, "The docked side list ends at the top of the livery and loadout bar at 1080p");
+Expect(HangarListOptions.SideBottom - HangarListOptions.SideListTop - HangarListOptions.SideFooter >= 12 * HangarListOptions.SideRow, true, "The docked side list shows at least a dozen rows at 1080p");
+Expect(HangarListOptions.SideName("CI-22 Cricket", "CI-22") == "Cricket", true, "Side list drops a code already shown before the name");
+Expect(HangarListOptions.SideName("Hawker Nimrod Mk I", "NIMROD") == "Hawker Nimrod Mk I", true, "Side list keeps names that don't start with the code");
+Expect(HangarListOptions.SideName("GA-25X", "GA-25X") == "", true, "Side list hides a name equal to the code");
+foreach (var (width, height, items, columns, rows) in new[]
+{
+    (635f, 1080f, 41, 13, 4), (635f, 1080f, 80, 13, 7),
+    (846.67f, 1440f, 41, 13, 4), (846.67f, 1440f, 80, 13, 7),
+    (1270f, 2160f, 41, 13, 4), (1270f, 2160f, 80, 13, 7),
+})
+{
+    var grid = HangarListOptions.Grid(width, height, items);
+    Expect(grid.Columns == columns && grid.Rows == rows, true, $"Hangar fits {items} tiles in {columns} columns and {rows} rows at {width} px");
+    float scale = height / 1080f;
+    Expect(grid.PanelWidth <= width, true, "The hangar grid stays within the top bar");
+    Near(MathF.Round(grid.PanelWidth, 2), MathF.Round(635f * scale, 2), "The panel width follows the reference width");
+    Near(MathF.Round(grid.PanelHeight, 2), MathF.Round(175f * scale, 2), "The panel stops at three visible rows");
+    Expect(grid.CellWidth / scale >= 44f && grid.CellWidth / scale <= 48f, true, "Tiles use a compact reference width");
+    Near(MathF.Round(grid.ContentHeight, 2), MathF.Round((rows * 48f - 3f) * scale, 2), "Scroll content covers the complete final row");
+}
+var smallGrid = HangarListOptions.Grid(420f, 1080f, 5);
+Expect(smallGrid.Columns == 8 && smallGrid.PanelWidth == 420f && smallGrid.PanelHeight == 79f,
+    true, "A narrow top bar and short search results use fewer columns and one visible row");
+var emptyGrid = HangarListOptions.Grid(635f, 1080f, 0);
+Expect(emptyGrid.Rows == 0 && emptyGrid.ContentHeight == 0f && emptyGrid.PanelHeight == 79f,
+    true, "An empty search keeps its header and a compact empty area");
+Expect(HangarListOptions.Move(-1, 1, 0, 3, 13) == 0, true, "Directional input seeds the first match when selection is filtered out");
+Expect(HangarListOptions.Move(-1, 1, 0, 0, 13) == -1, true, "Directional input has no target in empty results");
+Near(HangarListOptions.WheelPosition(1f, -1f, 48f, 192f), 0.75f, "Wheel down moves from the top toward the bottom");
+Near(HangarListOptions.WheelPosition(0.75f, 2f, 48f, 192f), 1f, "Wheel up clamps at the top");
+Near(HangarListOptions.WheelPosition(1f, -1f, 48f, 0f), 1f, "A list that fits does not move");
+Expect(HangarListOptions.Neighbor(3, 1, 0, 14, 4) == -1, true, "Right at the end of a row does not wrap");
+Expect(HangarListOptions.Neighbor(7, 0, 1, 10, 4) == 9, true, "Down into a shorter row lands on the last visible tile");
+Expect(HangarListOptions.Neighbor(9, 0, -1, 10, 4) == 5, true, "Up follows the same visible column");
 
 Expect(MenuLayout.DefaultStyle == MenuStyle.BottomBar, true, "Bottom bar is the default title menu style");
 Expect(MenuLayout.DefaultSide == MenuSide.Left, true, "The main menu defaults to the left side");

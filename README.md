@@ -63,6 +63,24 @@ Custom styles default to auto-hiding tips, showing the logo, and collapsing vers
 Set **Accent colour** to **Green** (default), **Amber**, **White**, or **HUD colour** to change the custom styles' highlight bars.
 Set **Menu side** to **Left** (default) or **Right** to move the custom menu controls to that side. The change applies when you close settings on the title screen.
 
+## Hangar
+
+In **Settings → UI PLUS → HANGAR**, choose **Compact grid** for a searchable, scrollable aircraft grid at airbases, or **Side list by rank** for a panel docked to the left edge grouped by required rank. Press **/** or **Ctrl+F** to search by name or code, **Enter** to select the first match, or **Esc** to clear. Use the arrow keys or D-pad to move through results. The style applies the next time you open aircraft selection. **Side list by rank** is the default for new installs. Existing installs keep their saved style. **Fix weapon list scrolling** is on by default and works with either style.
+
+Click a rank header to fold its group. Folds are saved in the config under Hangar/FoldedRankGroups. Search shows all matching rows while preserving your folds, and keyboard selection opens the target group.
+
+**Loadout presets** adds a panel below Livery. Save a named loadout, or use **...** or right-click to rename or delete it. **Last used** records the loadout when you press Fly and can be copied with **Save as...**. Applying a preset leaves unavailable weapons empty and lists skipped slots. Presets and favourites are stored in `BepInEx/config/UIPlus/LoadoutPresets.json`.
+
+The **Weapon picker** lists favourites and weapons from the aircraft's standard loadouts first. Click a star or press **F** on the highlighted weapon when search is unfocused to toggle a global favourite.
+**Weapon picker style** offers **Popup** (default) or **Full browser**, with a card grid, arrow-key navigation, and a scrollable weapon detail pane. With **Pylon markers only**, Full browser replaces the stock weapon info strip and keeps the aircraft description in the side list footer or a panel at the bottom.
+
+**Livery picker** (on by default) adds live search and tabs for Official, Workshop, and Custom liveries at airbases.
+
+**Weapon slots** controls where you open weapon choices. **Hybrid** (default) shows clickable pylon markers alongside the bottom bar. **Bottom bar** keeps the stock layout. **Pylon markers only** hides the bar while the custom Weapon picker is available.
+**Pylon labels** places callouts **Near pylons** by default, or in columns with **Beside aircraft**.
+
+Pylon markers inspired by **New Loadouts** by nonze-inz8, used with permission.
+
 ## Custom backgrounds
 
 Put PNG, JPG, JPEG, MP4, or WebM files in `BepInEx/plugins/UIPlus/Backgrounds/`. UI Plus creates the folder and a short README on first use, and scans it when a new title-menu session starts, including in Vanilla style. An empty folder uses the game's art. One image stays on screen, one video loops, and multiple files play in shuffled order. Videos run to the end before the next item. If a video doesn't play, re-encode it to H.264 MP4 with AAC audio. WebM support depends on Unity's decoder, with VP8 the intended format.

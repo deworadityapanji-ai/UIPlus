@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading.Tasks;
 using BepInEx.Configuration;
 using TMPro;
+using UIPlus.Hangar;
 using UIPlus.Helpers;
 using UIPlus.Menu;
 using UnityEngine;
@@ -244,6 +245,16 @@ internal sealed class SettingsPage : MonoBehaviour
         AddBackgroundFolder();
         AddButton("Title video by At0micVen0m_", "YouTube channel",
             () => Application.OpenURL("https://www.youtube.com/@At0micVen0m_"));
+
+        AddPanel("HANGAR", wide: true);
+        AddDropdown("Hangar list style", HangarList.Style);
+        AddToggle("Weapon picker", HangarList.WeaponPicker);
+        AddDropdown("Weapon picker style", HangarList.PickerStyle);
+        AddToggle("Livery picker", HangarList.LiveryPicker);
+        AddDropdown("Weapon slots", HangarList.WeaponSlots);
+        AddDropdown("Pylon labels", HangarList.PylonLabels);
+        AddToggle("Loadout presets", HangarList.Presets);
+        AddToggle("Fix weapon list scrolling", HangarList.FixWeaponScrolling);
 
         // Mod compatibility: one row per integration. Greyed out when that mod is not installed;
         // otherwise its switch, with whether it is working (hooked in).
@@ -632,6 +643,13 @@ internal sealed class SettingsPage : MonoBehaviour
             MenuStyle.SideRail => "Side rail",
             MenuStyle.MinimalCorner => "Minimal corner",
             MenuStyle.BottomBar => "Bottom bar",
+            HangarListStyle.CompactGrid => "Compact grid",
+            WeaponSlotStyle.BottomBar => "Bottom bar",
+            WeaponSlotStyle.PylonMarkersOnly => "Pylon markers only",
+            WeaponPickerStyle.FullBrowser => "Full browser",
+            PylonLabelStyle.BesideAircraft => "Beside aircraft",
+            PylonLabelStyle.NearPylons => "Near pylons",
+            HangarListStyle.SideListRank => "Side list by rank",
             _ => Pretty(v.ToString()),
         }).ToList());
         dropdown.SetValueWithoutNotify(Math.Max(0, Array.IndexOf(values, entry.BoxedValue)));
