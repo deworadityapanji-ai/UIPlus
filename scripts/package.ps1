@@ -10,9 +10,7 @@ $dll = Join-Path $repo "UIPlus\bin\$Configuration\net472\UIPlus.dll"
 if (-not (Test-Path -LiteralPath $dll -PathType Leaf)) { throw 'Build UI Plus before packaging it.' }
 
 if (-not $OutputPath) {
-    [xml]$project = Get-Content -LiteralPath (Join-Path $repo 'UIPlus\UIPlus.csproj') -Raw
-    $version = (Select-Xml -Xml $project -XPath '/Project/PropertyGroup/Version').Node.InnerText
-    $OutputPath = Join-Path $repo "release\UIPlus-v$version-beta.zip"
+    $OutputPath = Join-Path $repo 'release\UIPlus.zip'
 }
 $archive = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputPath)
 $outputDirectory = Split-Path -Parent $archive
@@ -30,7 +28,7 @@ $temporary = Join-Path $outputDirectory ([Guid]::NewGuid().ToString() + '.tmp')
 try {
     $zip = [IO.Compression.ZipFile]::Open($temporary, [IO.Compression.ZipArchiveMode]::Create)
     try {
-        $prefix = 'UIPlus'
+        $prefix = 'BepInEx/plugins/UIPlus'
         $compression = [IO.Compression.CompressionLevel]::Optimal
         [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $dll, "$prefix/UIPlus.dll", $compression) | Out-Null
         foreach ($name in 'LICENSE', 'THIRD-PARTY-NOTICES.md') {

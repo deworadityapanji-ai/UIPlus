@@ -15,6 +15,9 @@ internal static class BackgroundPlayback
     internal const long ImageByteLimit = 64L * 1024 * 1024;
     internal const int ImageDimensionLimit = 8192, DisplayDimensionLimit = 4096;
     internal const BackgroundAudioOutput DefaultAudioOutput = BackgroundAudioOutput.Smooth;
+    internal const string PlayerRelativeDirectory = "BepInEx/config/UIPlus/Backgrounds";
+    internal static string PlayerDirectory(string configPath) => Path.Combine(configPath, "UIPlus", "Backgrounds");
+    internal static string BundledDirectory(string pluginPath) => Path.Combine(pluginPath, "UIPlus", "Backgrounds");
 
     internal static float DirectVolume(float music, float master, float listener = 1f) =>
         LinearGain(music) * LinearGain(master) * LinearGain(listener);
@@ -51,6 +54,14 @@ internal static class BackgroundPlayback
         .ToArray();
 
     internal static bool ImageFileAllowed(long bytes) => bytes > 0 && bytes <= ImageByteLimit;
+    internal static string[] SelectFiles(IEnumerable<string> playerFiles, IEnumerable<string> pluginFiles)
+    {
+        string[] players = SortFiles(playerFiles);
+        string[] selected = players.Length > 0 ? players : SortFiles(pluginFiles);
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        return selected.Where(path => names.Add(Path.GetFileName(path))).ToArray();
+    }
+
     internal static bool ImageDimensionsAllowed(int width, int height) =>
         width > 0 && height > 0 && Math.Max(width, height) <= ImageDimensionLimit;
 

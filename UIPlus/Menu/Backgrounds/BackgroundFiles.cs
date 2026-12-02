@@ -6,25 +6,25 @@ namespace UIPlus.Menu;
 
 internal static class BackgroundFiles
 {
-    internal const string RelativeDirectory = "BepInEx/plugins/UIPlus/Backgrounds";
+    internal const string RelativeDirectory = BackgroundPlayback.PlayerRelativeDirectory;
 
-    private static string DirectoryPath => Path.Combine(Paths.PluginPath, "UIPlus", "Backgrounds");
+    private static string PlayerDirectory => BackgroundPlayback.PlayerDirectory(Paths.ConfigPath);
+    private static string PluginDirectory => BackgroundPlayback.BundledDirectory(Paths.PluginPath);
 
     internal static string EnsureDirectory()
     {
-        string directory = DirectoryPath;
-        if (!Directory.Exists(directory))
+        string directory = PlayerDirectory;
+        Directory.CreateDirectory(directory);
+        string readme = Path.Combine(directory, "README.txt");
+        try
         {
-            Directory.CreateDirectory(directory);
-            string readme = Path.Combine(directory, "README.txt");
-            try
-            {
-                using var output = new StreamWriter(new FileStream(readme, FileMode.CreateNew, FileAccess.Write));
-                output.WriteLine("Drop PNG, JPG, JPEG, MP4 or WebM files here for UI Plus title-screen backgrounds.");
-                output.WriteLine("For best video compatibility use H.264/AAC MP4. An empty folder uses the stock art.");
-            }
-            catch (IOException) when (File.Exists(readme)) { } // A user file always wins.
+            using var output = new StreamWriter(new FileStream(readme, FileMode.CreateNew, FileAccess.Write));
+            output.WriteLine("Drop PNG, JPG, JPEG, MP4 or WebM files here for UI Plus menu backgrounds.");
+            output.WriteLine("This config folder survives mod manager updates, which replace the plugin folder.");
+            output.WriteLine("Your media replaces the bundled playlist. With no media here, UI Plus uses the plugin Backgrounds folder; with neither, it uses stock art.");
+            output.WriteLine("For best video compatibility use H.264/AAC MP4.");
         }
+        catch (IOException) when (File.Exists(readme)) { } // A user file always wins.
         return directory;
     }
 
@@ -36,9 +36,12 @@ internal static class BackgroundFiles
         return FindFiles();
     }
 
-    internal static string[] FindFiles()
+    internal static string[] FindFiles() =>
+        BackgroundPlayback.SelectFiles(ReadDirectory(PlayerDirectory), ReadDirectory(PluginDirectory));
+
+    private static string[] ReadDirectory(string directory)
     {
-        try { return BackgroundPlayback.SortFiles(Directory.EnumerateFiles(DirectoryPath)); }
+        try { return Directory.GetFiles(directory); }
         catch (DirectoryNotFoundException) { return System.Array.Empty<string>(); }
     }
 

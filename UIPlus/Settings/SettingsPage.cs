@@ -316,7 +316,7 @@ internal sealed class SettingsPage : MonoBehaviour
     private void AddBackgroundFolder()
     {
         AddButton("Background folder", "Open folder", OpenBackgroundFolder);
-        AddNote($"Custom backgrounds: put images (.png .jpg) or videos (.mp4 .webm) in {BackgroundFiles.RelativeDirectory}",
+        AddNote($"Custom backgrounds: put images (.png .jpg) or videos (.mp4 .webm) in {BackgroundFiles.RelativeDirectory}. This folder survives mod manager updates that replace the plugin folder.",
             wrap: true, small: true);
         _backgroundStatus = AddNote("", wrap: true, small: true);
         RefreshBackgroundStatus();

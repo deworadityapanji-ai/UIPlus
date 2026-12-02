@@ -858,6 +858,23 @@ Expect(backgroundFiles.SequenceEqual(new[] { "a.PNG", "B.JpG", "C.jpeg", "movie.
 Expect(BackgroundPlayback.Kind("movie.MP4") == BackgroundKind.Video && BackgroundPlayback.Kind("C.jpeg") == BackgroundKind.Image,
     true, "Mixed-case video and image extensions use the proper loader");
 var emptyBackgrounds = new BackgroundPlaylist(Array.Empty<string>(), new System.Random(1));
+Expect(BackgroundPlayback.PlayerDirectory("config-root") == System.IO.Path.Combine("config-root", "UIPlus", "Backgrounds") &&
+    BackgroundPlayback.BundledDirectory("plugin-root") == System.IO.Path.Combine("plugin-root", "UIPlus", "Backgrounds") &&
+    BackgroundPlayback.PlayerRelativeDirectory == "BepInEx/config/UIPlus/Backgrounds", true,
+    "Player backgrounds use config storage and bundled media uses plugin storage");
+var playerBackgrounds = BackgroundPlayback.SelectFiles(
+    new[] { "player/z.webm", "player/B.jpg", "player/a.PNG", "player/A.png", "player/README.txt" },
+    new[] { "plugin/title.mp4", "plugin/A.png", "plugin/old-custom.jpeg" });
+Expect(playerBackgrounds.SequenceEqual(new[] { "player/A.png", "player/B.jpg", "player/z.webm" }), true,
+    "Player media takes priority and duplicate names collapse case-insensitively in deterministic order");
+var legacyBackgrounds = BackgroundPlayback.SelectFiles(new[] { "player/README.txt", "player/data.json" },
+    new[] { "plugin/title.mp4", "plugin/old-custom.jpeg", "plugin/TITLE.MP4" });
+Expect(legacyBackgrounds.SequenceEqual(new[] { "plugin/old-custom.jpeg", "plugin/TITLE.MP4" }), true,
+    "An empty player playlist retains the shipped video and older plugin-folder custom files");
+Expect(BackgroundPlayback.SelectFiles(Array.Empty<string>(), new[] { "plugin/README.md" }).Length == 0, true,
+    "No supported media in either folder selects stock art");
+Expect(BackgroundPlayback.SelectFiles(new[] { "player/only.png" }, Array.Empty<string>()).Single() == "player/only.png",
+    true, "Player media works without a plugin media folder");
 Expect(emptyBackgrounds.ShouldQueue(false) || emptyBackgrounds.TryNext("", out _), false, "An empty folder keeps the stock background");
 var singleBackground = new BackgroundPlaylist(new[] { "only.mp4" }, new System.Random(1));
 Expect(singleBackground.ShouldQueue(false) && singleBackground.TryNext("", out string only) && only == "only.mp4",

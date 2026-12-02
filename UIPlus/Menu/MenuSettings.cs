@@ -36,7 +36,7 @@ internal static class MenuSettings
         News = config.Bind(Section, "MenuNews", MenuLayout.DefaultNews, "Show the version and links, collapse them behind the version, or auto-hide them in custom menu styles.");
         Logo = config.Bind(Section, "MenuLogo", MenuLayout.DefaultLogo, "Show or auto-hide the title logo in custom menu styles.");
         Accent = config.Bind(Section, "MenuAccent", MenuLayout.DefaultAccent, "Highlight bar colour in custom menu styles. HUD colour follows the game's Accessibility theme.");
-        CustomBackground = config.Bind(Section, "CustomBackground", true, "Use images and videos from BepInEx/plugins/UIPlus/Backgrounds across the title and supported menu screens.");
+        CustomBackground = config.Bind(Section, "CustomBackground", true, "Use player media from BepInEx/config/UIPlus/Backgrounds across supported menus. That folder survives mod manager updates. With no player media, use the bundled plugin Backgrounds folder.");
         BackgroundImageSeconds = config.Bind(Section, "BackgroundImageSeconds", 12f,
             new ConfigDescription("Seconds each image stays on screen.", new AcceptableValueRange<float>(3f, 120f)));
         BackgroundTransition = config.Bind(Section, "BackgroundTransition", Menu.BackgroundTransition.Crossfade,

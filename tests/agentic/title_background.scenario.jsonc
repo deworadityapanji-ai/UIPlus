@@ -1,0 +1,14 @@
+// UI Plus unpacked from release/UIPlus.zip exactly as NOMM installs it (run scripts/package.ps1 and expand
+// the zip into release/zipcheck first). The framework can't start on the title screen, so this starts in
+// flight; under `launch --input`, leave to the main menu by hand and check the bundled title video plays and
+// BepInEx/config/UIPlus/Backgrounds is created for player media.
+{
+  "mission": "airborne",
+  "mods": "mirror",
+  "plugins": ["../../release/zipcheck/BepInEx/plugins/UIPlus"],
+  "timeout": 900,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "check": { "path": "own.alive", "eq": true }, "label": "the jet flies" },
+  ],
+}

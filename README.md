@@ -83,11 +83,11 @@ Pylon markers inspired by **New Loadouts** by nonze-inz8, used with permission.
 
 ## Custom backgrounds
 
-Put PNG, JPG, JPEG, MP4, or WebM files in `BepInEx/plugins/UIPlus/Backgrounds/`. UI Plus creates the folder and a short README on first use, and scans it when a new title-menu session starts, including in Vanilla style. An empty folder uses the game's art. One image stays on screen, one video loops, and multiple files play in shuffled order. Videos run to the end before the next item. If a video doesn't play, re-encode it to H.264 MP4 with AAC audio. WebM support depends on Unity's decoder, with VP8 the intended format.
+Put PNG, JPG, JPEG, MP4, or WebM files in `BepInEx/config/UIPlus/Backgrounds/`. UI Plus creates this player folder and a short README on first use. It survives mod manager updates, which replace the plugin folder. At each new title-menu session, UI Plus scans both this folder and `BepInEx/plugins/UIPlus/Backgrounds/`, including in Vanilla style. When the player folder has supported media, only that playlist plays. Otherwise the plugin folder supplies the bundled video and any older custom files there. File names are de-duplicated case-insensitively. With neither playlist available, the game's art shows. One image stays on screen, one video loops, and multiple files play in shuffled order. Videos run to the end before the next item. If a video doesn't play, re-encode it to H.264 MP4 with AAC audio. WebM support depends on Unity's decoder, with VP8 the intended format.
 
 Playback and video sound continue across the title, Singleplayer mission selection, and the multiplayer browser and menu-side lobby. They keep running underneath Settings, Workshop, and mission customisation. Screens without a recognised backdrop keep their stock art. Entering a mission, the mission editor, or the Encyclopedia stops playback. Returning to the title afterwards starts a new playlist and rescans the folder.
 
-Releases include the default [Nuclear Option title video](https://www.youtube.com/watch?v=tATPDavr1fo) by [At0micVen0m_ (Atomic)](https://www.youtube.com/@At0micVen0m_), used with permission. Delete or replace `Nuclear Option Title - At0micVen0m_.mp4` in `Backgrounds`, or turn off **Custom background** to use the game's art.
+Releases include the default [Nuclear Option title video](https://www.youtube.com/watch?v=tATPDavr1fo) by [At0micVen0m_ (Atomic)](https://www.youtube.com/@At0micVen0m_), used with permission. Add your own media to `BepInEx/config/UIPlus/Backgrounds/` to replace that playlist, or turn off **Custom background** to use the game's art.
 
 Under **Settings → UI PLUS → MAIN MENU**, **Custom background** and **Video sound** are on by default. **Open folder** opens the background folder in Explorer, and the status shows how many images and videos were found and any files rejected during the current menu visit. **Image duration** defaults to 12 seconds (3–120). **Background transition** offers **Crossfade** (default) or **Fade through black**, and **Fade duration** defaults to 1 second (0.2–3). Images can be up to 64 MB and 8192 pixels on their longest side. UI Plus downscales stills larger than 4096 pixels for display.
 
@@ -96,12 +96,12 @@ Under **Settings → UI PLUS → MAIN MENU**, **Custom background** and **Video 
 ## Installation
 
 1. Install [BepInEx 5](https://github.com/BepInEx/BepInEx/releases) for Nuclear Option, if you haven't already.
-2. Download `UIPlus-vX.Y.Z-beta.zip` from the [releases page](https://github.com/deworadityapanji-ai/UIPlus/releases).
-3. Extract the `UIPlus` folder into `Nuclear Option/BepInEx/plugins/`.
+2. Download `UIPlus.zip` from the [releases page](https://github.com/deworadityapanji-ai/UIPlus/releases), or install UI Plus using NOMM.
+3. For manual installation, extract the zip into the Nuclear Option game folder containing `NuclearOption.exe`.
 4. Start the game, open **Settings → UI PLUS**, and pick a HUD style.
    UI Plus follows the game's primary HUD colour in **Settings → Accessibility**.
 
-To update, replace the `UIPlus` folder. Your settings and layouts are kept (they live in `BepInEx/config/UIPlus.cfg`).
+To update manually, extract the new zip into the same game folder. Settings and layouts live in `BepInEx/config/UIPlus.cfg`, and player backgrounds live in `BepInEx/config/UIPlus/Backgrounds/`, so NOMM updates preserve them. Move any older custom backgrounds out of the plugin folder into the player folder before updating through a mod manager.
 
 ## Works with other mods
 
