@@ -152,7 +152,7 @@ internal static partial class ArcadeHud
         _rangeCaret.sizeDelta = new Vector2(14f, 4f);
         _rangeHint = Text("Hint", _rangeCaret, 16, direction < 0f ? TextAlignmentOptions.Right : TextAlignmentOptions.Left);
         _rangeHint.characterSpacing = 4f;
-        _rangeHint.enableWordWrapping = false;
+        _rangeHint.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
         PinBeside(_rangeHint.rectTransform, 140f, 20f, -18f);
         _rangeScale.gameObject.SetActive(false);
     }
@@ -164,7 +164,7 @@ internal static partial class ArcadeHud
         Fill(tick, Color.white);
         label = Text(name + "Label", tick, size, _rangeDir < 0f ? TextAlignmentOptions.Right : TextAlignmentOptions.Left);
         label.characterSpacing = 2f;
-        label.enableWordWrapping = false;
+        label.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
         PinBeside(label.rectTransform, 110f, size + 4f, 0f);
         return tick;
     }

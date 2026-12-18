@@ -265,9 +265,20 @@ internal static partial class ArcadeHud
     // Per-style starting positions (reference pixels).
     private static void ApplyStyleBases()
     {
+        DataBlockBase = new Vector2(30f, -30f); TopBarBase = new Vector2(0f, -22f);
         StatusBase = new Vector2(0f, -230f);
         DamageScale = 0.5f;
         SubtitleBase = new Vector2(0f, -36f);
+        if (_tactical)
+        {
+            DamageScale = 0.3f;
+            SpeedBase = new Vector2(28f, 28f); AltBase = new Vector2(250f, 28f);
+            ListBase = new Vector2(-28f, 28f); DamageBase = new Vector2(-620f, 100f);
+            VectorBase = new Vector2(-730f, 100f); StatusBase = new Vector2(0f, -380f);
+            TopBarBase = TacticalTopBarBase;
+            DataBlockBase = new Vector2(28f, -365f); SubtitleBase = new Vector2(0f, -175f);
+            return;
+        }
         if (_plus)
         {
             SubtitleBase = new Vector2(0f, -110f);   // below the faction bar
@@ -331,7 +342,7 @@ internal static partial class ArcadeHud
         if (_hasPusher) BuildPusherHullStrip(_bars);
 
         // The weapon display in its chosen skin: Wingman's cluster (with the star), or Arcade's list.
-        if (WingmanClusterSkin) BuildWingmanCluster(); else BuildArcadeList();
+        BuildWeaponListSkin();
     }
 
     // Wingman's weapon cluster: gun line, the selected weapon with a big counter and reload bars,

@@ -264,7 +264,7 @@ internal sealed class TitleMenuLayout
         label.fontSize = size;
         label.alignment = alignment;
         label.color = RowDim;
-        label.enableWordWrapping = false;
+        label.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
         label.raycastTarget = false;
         return label;
     }
@@ -368,7 +368,7 @@ internal sealed class TitleMenuLayout
             StretchLabel(label.rectTransform, button.transform);
             if (IsBar)
             {
-                label.enableWordWrapping = false;
+                label.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
                 label.overflowMode = TextOverflowModes.Ellipsis;
             }
             else ShadowLabel(label);

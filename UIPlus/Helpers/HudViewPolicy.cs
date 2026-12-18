@@ -12,6 +12,9 @@ internal static class HudViewPolicy
     internal static bool HoldsCustomLayout(bool enabled, bool customStyle, bool viewShowing, bool maximized, bool hidden) =>
         enabled && customStyle && viewShowing && !maximized && !hidden;
 
+    internal static bool HideLegacyCanvases(bool hudHidden, bool stockHudView, bool gameUiHidden, bool legacyRequired) =>
+        (hudHidden && !stockHudView) || (gameUiHidden && legacyRequired);
+
     internal static HudCameraView Resolve(HudCameraView stockView, bool hudViewShowing) =>
         hudViewShowing ? HudCameraView.HudView : stockView;
 

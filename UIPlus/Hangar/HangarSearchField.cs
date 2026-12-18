@@ -94,7 +94,7 @@ internal static class HangarUi
         label.text = text;
         label.color = colour;
         label.alignment = TextAlignmentOptions.MidlineLeft;
-        label.enableWordWrapping = false;
+        label.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
         label.overflowMode = TextOverflowModes.Ellipsis;
         label.raycastTarget = false;
         return label;

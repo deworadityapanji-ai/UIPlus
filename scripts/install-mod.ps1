@@ -5,7 +5,7 @@ Assert-ModReferences
 if (Get-Process -Name NuclearOption -ErrorAction SilentlyContinue) {
     throw 'Close Nuclear Option before installing the test build.'
 }
-$sourceDll = Join-Path $script:RepoDir "UIPlus\bin\$Configuration\net472\UIPlus.dll"
+$sourceDll = Join-Path $script:RepoDir "UIPlus\bin\$Configuration\netstandard2.1\UIPlus.dll"
 if (-not (Test-Path -LiteralPath $sourceDll)) { throw 'Build UI Plus before installing it.' }
 $pluginDirectory = Join-Path $script:GameDir 'BepInEx\plugins\UIPlus'
 $destinationDll = Join-Path $pluginDirectory 'UIPlus.dll'

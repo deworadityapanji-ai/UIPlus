@@ -9,6 +9,16 @@ using NuclearOption.Networking;
 
 namespace UIPlus.Patches;
 
+[HarmonyPatch(typeof(ChatManager), "GetTextColor")]
+internal static class ChatNameColourPatch
+{
+    private static void Postfix(FactionHQ senderHQ, ref UnityEngine.Color __result)
+    {
+        if (ArcadeMessages.ChatNames?.Value == ArcadeMessages.ChatNameColours.FriendEnemy)
+            __result = ArcadeMessages.FactionColour(senderHQ);
+    }
+}
+
 // Chat, system messages and mission text go through GameplayUI.GameMessage. Observe their
 // sources so the custom HUD can route subtitles and banners without changing the native log.
 [HarmonyPatch]
@@ -53,8 +63,8 @@ internal static class KillMessagePatch
         {
             if (!m.Name.StartsWith("UserCode_RpcKillMessage")) continue;
             var p = m.GetParameters();
-            if (p.Length == 3 && p[0].ParameterType == typeof(PersistentID) && p[1].ParameterType == typeof(PersistentID)
-                && p[2].ParameterType == typeof(KillType))
+            if (p.Length == 4 && p[0].ParameterType == typeof(PersistentID) && p[1].ParameterType == typeof(PersistentID)
+                && p[2].ParameterType == typeof(KillType) && p[3].ParameterType == typeof(KillCause))
                 yield return m;
         }
     }
@@ -63,6 +73,30 @@ internal static class KillMessagePatch
 
     private static void Prefix(PersistentID __0, PersistentID __1, KillType __2) =>
         ArcadeHud.AddKill(__0, __1, __2);
+}
+
+[HarmonyPatch]
+internal static class TacticalKillCreditPatch
+{
+    private static MethodBase TargetMethod() => AccessTools.GetDeclaredMethods(typeof(MessageManager)).FirstOrDefault(m =>
+        m.Name.StartsWith("UserCode_TargetCreditMessage") && m.GetParameters().Length == 4 &&
+        m.GetParameters()[1].ParameterType == typeof(PersistentID) && m.GetParameters()[2].ParameterType == typeof(float) &&
+        m.GetParameters()[3].ParameterType == typeof(FactionHQ.RewardType));
+
+    private static bool Prepare() => TargetMethod() != null;
+
+    private static void Postfix(PersistentID __1, float __2, FactionHQ.RewardType __3) =>
+        ArcadeHud.AddTacticalCredit(__1, __2, __3);
+}
+
+[HarmonyPatch(typeof(KillDisplay), nameof(KillDisplay.DisplayKill))]
+internal static class TacticalKillPopupPatch
+{
+    private static void Postfix(PersistentUnit killedUnit, FactionHQ.RewardType actionType, TMPro.TextMeshProUGUI ___killText)
+    {
+        if (ArcadeHud.TacticalHudShowing && killedUnit != null && actionType == FactionHQ.RewardType.Kill && ___killText != null)
+            ArcadeHud.SuppressTacticalKillPopup(___killText);
+    }
 }
 
 // Observe the two session messages at their source so faction joins and chat stay separate.
@@ -97,5 +131,8 @@ internal static class GameMessagePatch
 
     private static bool Prepare() => TargetMethods().Any();
 
-    private static void Prefix(string message) => ArcadeMessages.OnGameMessage(message);
+    private static void Prefix(string message)
+    {
+        if (!LegacyHudMode.Switching) ArcadeMessages.OnGameMessage(message);
+    }
 }

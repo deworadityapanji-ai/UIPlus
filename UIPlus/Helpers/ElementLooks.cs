@@ -12,39 +12,13 @@ namespace UIPlus.Helpers;
 /// <c>ArcadeElementLooks = 8:1.2,0,0,0;17:1,0,0,2</c> (id:scale,rotation,hidden,skin), listing only
 /// elements changed from the default.
 /// </summary>
-internal static class ElementLooks
+internal static partial class ElementLooks
 {
-    internal struct Look
-    {
-        public float Scale;
-        public float Rotation;
-        public bool Hidden;
-        public int Skin;
-        public bool IsDefault => !Hidden && Skin == 0 && Rotation == 0f && UnityEngine.Mathf.Approximately(Scale, 1f);
-    }
-
-    internal static Look Default => new() { Scale = 1f };
-
-    /// <summary>
-    /// An element from another style that this style can show as an extra: off until added in the
-    /// editor (Arcade's fuel and throttle tapes outside Arcade).
-    /// </summary>
-    internal static bool IsExtra(HudStyle style, int id) =>
-        ((id == HudElementPositions.FuelTape || id == HudElementPositions.ThrottleTape) && style != HudStyle.Arcade)
-        || (id == HudElementPositions.WeaponWheel)
-        || (id == HudElementPositions.MissileArcs && style != HudStyle.Arcade)
-        || (id == HudElementPositions.Bars && style != HudStyle.Wingman && style != HudStyle.Native && style != HudStyles.Plus)
-        || ((id == HudElementPositions.DataBlock || id == HudElementPositions.TopBar)
-            && style != HudStyle.Thunder && style != HudStyle.Native && style != HudStyles.Plus);
-
-
-    internal static Look DefaultFor(HudStyle style, int id) => new() { Scale = 1f, Hidden = IsExtra(style, id) };
-
     private static bool Same(Look a, Look b) =>
         a.Hidden == b.Hidden && a.Skin == b.Skin && a.Rotation == b.Rotation && UnityEngine.Mathf.Approximately(a.Scale, b.Scale);
 
     private static readonly HudStyle[] Styles =
-        { HudStyle.Native, HudStyle.Arcade, HudStyle.Wingman, HudStyle.Dashboard, HudStyle.Thunder, HudStyle.Analog, HudStyles.Plus };
+        { HudStyle.Native, HudStyle.Arcade, HudStyle.Wingman, HudStyle.Dashboard, HudStyle.Thunder, HudStyle.Analog, HudStyle.Tactical, HudStyles.Plus };
     private static readonly Dictionary<HudStyle, ConfigEntry<string>> Entries = new();
     private static readonly Dictionary<HudStyle, Look[]> Parsed = new();
 
@@ -58,6 +32,7 @@ internal static class ElementLooks
         HudStyle.Wingman => "Wingman",
         HudStyle.Dashboard => "Minimal",
         HudStyle.Thunder => "Thunder",
+        HudStyle.Tactical => "Tactical",
         HudStyle.Analog => "Analog",
         HudStyles.Plus => "Plus",
         _ => "",
@@ -107,47 +82,15 @@ internal static class ElementLooks
         return look.Hidden ? 0f : look.Scale;
     }
 
-    // ---- skins: other looks an element can take; the first is always the style's own ----
-
-    private static readonly string[] PanelSkins = { "Panel", "Dials only" };
-    private static readonly string[] AttitudeSkins = { "Outside-in", "Inside-out (Western)" };
-    private static readonly string[] MapSkins = { "Style default", "Game corner art", "Plain box", "Instrument screen" };
-    private static readonly string[] BannerSkins = { "Style default", "Panel", "Outline", "Cut-out" };
-    private static readonly string[] AlertSkins = { "Style default", "One row", "2x2 grid" };
-    private static readonly string[] ReadoutSkins = { "Style default", "Arcade box", "Wingman" };
-    private static readonly string[] AlignSkins = { "Left", "Centre", "Right" };
-    private static readonly string[] ListSkins = { "Style default", "Arcade list", "Wingman cluster" };
-    private static readonly string[] WheelSkins = { "Game radial menu", "Wingman star" };
-
     /// <summary>The weapon display is Wingman's cluster (which carries its own star) in this style.</summary>
     internal static bool WingmanClusterIn(HudStyle style)
     {
-        if (style == HudStyle.Dashboard || style == HudStyle.Thunder || style == HudStyle.Analog) return false;
+        if (style == HudStyle.Dashboard || style == HudStyle.Thunder || style == HudStyle.Analog || style == HudStyle.Tactical) return false;
         int skin = SkinOf(HudElementPositions.WeaponList);
         return skin == 2 || (skin == 0 && style == HudStyle.Wingman);
     }
 
-    private static readonly string[] FeedSkins = { "Style default", "Left", "Centre", "Right" };
-    private static readonly string[] DamageSkins = { "Style default", "Silhouette", "Arcade (with weapons)", "Native" };
-    private static readonly string[] TargetSkins = { "Style default", "Corner brackets", "Box", "Feed only" };
-
-    /// <summary>The skin names for an element, or null if it has only its style's look.</summary>
-    internal static string[] Skins(int id) => id switch
-    {
-        HudElementPositions.Strip when HudElementPositions.Style.Value == HudStyle.Analog => PanelSkins,
-        HudElementPositions.AnalogAttitude => AttitudeSkins,
-        HudElementPositions.Map => MapSkins,
-        HudElementPositions.Banner => BannerSkins,
-        HudElementPositions.RwrAlerts => AlertSkins,
-        HudElementPositions.SpeedBlock or HudElementPositions.AltBlock => ReadoutSkins,
-        HudElementPositions.DataBlock => AlignSkins,
-        HudElementPositions.KillFeed => FeedSkins,
-        HudElementPositions.WeaponList => ListSkins,
-        HudElementPositions.WeaponWheel => WheelSkins,
-        HudElementPositions.Damage => DamageSkins,
-        HudElementPositions.TargetScreen => TargetSkins,
-        _ => null,
-    };
+    internal static string[] Skins(int id) => Skins(HudElementPositions.Style.Value, id);
 
     internal static string SkinNote(int id, int skin) => (id, skin) switch
     {
@@ -156,6 +99,10 @@ internal static class ElementLooks
         (HudElementPositions.AnalogAttitude, 0) => "The horizon stays level and moves only with pitch; the aircraft symbol banks with you, as on Russian instruments.",
         (HudElementPositions.AnalogAttitude, 1) => "As on Western instruments: the aircraft symbol stays level and the horizon tilts the other way when you bank.",
         (HudElementPositions.Map, 0) when HudElementPositions.Style.Value == HudStyle.Analog => "A black instrument screen in a grey panel frame.",
+        (HudElementPositions.Compass, TacticalCompassSkin) => "A heading tape with cardinals, amber heading and destination range.",
+        (HudElementPositions.Map, TacticalMapSkin) => "A thin rule and amber brackets around the map.",
+        (HudElementPositions.SpeedBlock or HudElementPositions.AltBlock, TacticalBlockSkin) => "Floating value, smaller unit and label.",
+        (HudElementPositions.WeaponList, TacticalBlockSkin) => "Bracketed weapon, ammunition, reload progress, stations and countermeasures.",
         (HudElementPositions.Map, 3) => "A black display with a grey rim and corner screws.",
         (HudElementPositions.Map, 0) => "The game's slanted corner art, or a plain box once moved (Plain map backing setting).",
         (HudElementPositions.Map, 1) => "Always the game's slanted corner art, even when moved.",

@@ -1,0 +1,11 @@
+// 0.35 port check: UI Plus build folder, airborne, then leave to the title by hand (launch --input).
+{
+  "mission": "airborne",
+  "mods": "clean",
+  "plugins": ["../../UIPlus/bin/Release/netstandard2.1", "../../../NO-ChaseCamPlus/ChaseCamPlus/bin/Release/net472"],
+  "timeout": 1800,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "check": { "path": "own.alive", "eq": true }, "label": "the jet flies" },
+  ],
+}

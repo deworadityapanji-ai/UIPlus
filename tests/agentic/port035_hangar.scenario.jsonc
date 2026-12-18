@@ -1,0 +1,20 @@
+// 0.35 port: UI Plus hangar (side list, pylon markers, presets) with the CI-22 and the multirole selected.
+{
+  "mission": "menu_start",
+  "mods": "clean",
+  "plugins": ["../../UIPlus/bin/Release/netstandard2.1", "../../../NO-ChaseCamPlus/ChaseCamPlus/bin/Release/net472"],
+  "observe": true,
+  "timeout": 300,
+  "steps": [
+    { "hangar": { "open": "Sandrift Airbase" } },
+    { "wait": { "path": "hangar.open", "eq": true }, "timeout": 30, "label": "the aircraft menu is open" },
+    { "hangar": { "select": "COIN" } },
+    { "wait": { "path": "hangar.name", "eq": "CI-22 Cricket" }, "timeout": 15, "label": "the menu shows the CI-22" },
+    { "wait": { "path": "hangar.livery_loading", "eq": false }, "timeout": 30, "label": "its livery has loaded" },
+    { "check": { "path": "hangar.preview", "eq": true }, "label": "the menu shows a preview aircraft" },
+    { "screenshot": { "name": "hangar_ci22" } },
+    { "hangar": { "select": "Multirole1" } },
+    { "wait": { "path": "hangar.livery_loading", "eq": false }, "timeout": 30, "label": "the multirole's livery has loaded" },
+    { "screenshot": { "name": "hangar_multirole" } },
+  ],
+}

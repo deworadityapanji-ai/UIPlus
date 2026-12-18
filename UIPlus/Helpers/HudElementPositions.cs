@@ -8,14 +8,11 @@ namespace UIPlus.Helpers;
 // User-adjustable chase-view positions for HUD items. Map, weapons and the damage silhouette are
 // native panels moved here. The instrument groups are moved by HudElements. The Arcade style's own
 // speed, altitude and weapon-list blocks are placed by ArcadeHud. Each style keeps its own saved layout.
-internal static class HudElementPositions
+internal static partial class HudElementPositions
 {
-    internal const int Map = 1, Weapon = 2, LeftInstruments = 3, RightInstruments = 4,
-        Compass = 5, Damage = 6, Waterline = 7, SpeedBlock = 8, AltBlock = 9, WeaponList = 10, StatusRow = 11, VectorGauges = 12, Caution = 13, PullUp = 14, Rwr = 15, Subtitle = 16, Banner = 17, Bars = 18, Strip = 19, TopBar = 20, DataBlock = 21, Ring = 22, TargetScreen = 23, KillFeed = 24, RwrAlerts = 25, FuelTape = 26, ThrottleTape = 27, WeaponWheel = 28, MissileArcs = 29,
-        AnalogEngine = 30, AnalogAirspeed = 31, AnalogAttitude = 32, AnalogAltimeter = 33, AnalogClimb = 34, AnalogHeading = 35, AnalogGMeter = 36, AnalogAoa = 37, AnalogStores = 38, Count = 39;
     private static readonly string[] Names = { "", "Map", "Weapon", "LeftInstruments", "RightInstruments",
         "Compass", "Damage", "Waterline", "SpeedBlock", "AltBlock", "WeaponList", "StatusRow", "VectorGauges", "Caution", "PullUp", "Rwr", "Subtitle", "Banner", "Bars", "Strip", "TopBar", "DataBlock", "WeaponRing", "TargetingScreen", "KillFeed", "RwrAlerts", "FuelTape", "ThrottleTape", "WeaponWheel", "MissileArcs",
-        "Engine", "Airspeed", "Attitude", "Altimeter", "Climb", "Heading", "GMeter", "Aoa", "Stores" };
+        "Engine", "Airspeed", "Attitude", "Altimeter", "Climb", "Heading", "GMeter", "Aoa", "Stores", "TacticalCounters", "TacticalObjectives", "TacticalEvent", "TacticalTarget" };
 
     internal static ConfigEntry<HudStyle> Style;
     internal static ConfigEntry<bool> PlainBackingWhenMoved;
@@ -31,10 +28,16 @@ internal static class HudElementPositions
     private static readonly ConfigEntry<float>[] ThunderY = new ConfigEntry<float>[Count];
     private static readonly ConfigEntry<float>[] AnalogX = new ConfigEntry<float>[Count];
     private static readonly ConfigEntry<float>[] AnalogY = new ConfigEntry<float>[Count];
+    private static readonly ConfigEntry<float>[] TacticalX = new ConfigEntry<float>[Count], TacticalY = new ConfigEntry<float>[Count];
     private static readonly ConfigEntry<float>[] PlusX = new ConfigEntry<float>[Count];
     private static readonly ConfigEntry<float>[] PlusY = new ConfigEntry<float>[Count];
 
     private static readonly Transform[] _target = new Transform[Count];
+    internal static void CollectBootElements(List<Transform> elements)
+    {
+        for (int i = 1; i < Count; i++)
+            if (Valid(i) && _target[i] != null) elements.Add(_target[i]);
+    }
     private static readonly Vector3[] _base = new Vector3[Count];
     private static readonly Vector3[] _baseScale = new Vector3[Count];
     private static readonly Quaternion[] _baseRotation = new Quaternion[Count];
@@ -48,7 +51,7 @@ internal static class HudElementPositions
 
     // Which items exist in the current style. Arcade replaces the left/right instrument groups.
     // Arcade also replaces the native weapon panel, so it has nothing to move there.
-    internal static bool Valid(int id) => Plus
+    internal static bool Valid(int id) => id >= TacticalCounters ? Style != null && ElementLooks.IsExtra(Style.Value, id) : Style?.Value == HudStyle.Tactical && (id == AltBlock || id == Damage) ? false : Plus
         // Plus: every native piece stays (and can be moved), plus its own additions.
         ? id <= Waterline || id == Caution || id == PullUp || id == Subtitle || id == Banner || id == VectorGauges
           || id == TopBar || id == Ring || id == KillFeed || ((id == Rwr || id == RwrAlerts) && RwrCompat.Active)
@@ -83,7 +86,7 @@ internal static class HudElementPositions
         // "Minimal" was renamed "Dashboard": read the saved word before binding (which would reject it).
         bool wasMinimal = SavedValue(config, "HUD Layout", "HudStyle") == "Minimal";
         Style = config.Bind("HUD Layout", "HudStyle", HudStyle.Native,
-            "Native keeps the game's HUD, with your saved positions. Arcade is an Ace Combat style layout; Wingman is a Project Wingman style layout; Dashboard puts every instrument in one strip along the bottom, to glance at; Thunder is a War Thunder style, text-first layout; Analog is a panel of round cockpit dials along the bottom. Each style keeps its own saved layout.");
+            "Native keeps the game's HUD, with your saved positions. Arcade is an Ace Combat style layout; Wingman is a Project Wingman style layout; Dashboard puts every instrument in one strip along the bottom, to glance at; Thunder is a War Thunder style, text-first layout; Analog is a panel of round cockpit dials along the bottom; Tactical uses modern FPS cards and an amber heading tape. Each style keeps its own saved layout.");
         if (wasMinimal) Style.Value = HudStyle.Dashboard;
         ArcadeHud.ArcadeTargetingScreen = config.Bind("HUD Layout", "ArcadeTargetingScreen", true,
             "Arcade style: show the targeting-camera feed as an Ace Combat style lock-on window in the top-right corner while a target is selected.");
@@ -109,6 +112,8 @@ internal static class HudElementPositions
             new ConfigDescription("Plus style: MISSILE / CAUTION and PULL UP / STALL warnings, in the game's HUD font.", null, new ConfigurationManagerAttributes()));
         ArcadeHud.PlusWeaponRing = config.Bind("HUD Layout", "PlusWeaponRing", true,
             new ConfigDescription("Plus style: weapon ring under the weapon panel, split between your weapons: selected lit, next one softly lit, empty dimmed, reloads filling.", null, new ConfigurationManagerAttributes()));
+        ArcadeMessages.ChatNames = config.Bind("Messages", "Chat name colours", ArcadeMessages.ChatNameColours.FriendEnemy,
+            "Colour chat names by their faction relative to you. Game keeps the game's team/all-chat colours.");
         ArcadeHud.PlusSubtitles = config.Bind("HUD Layout", "PlusSubtitles", false,
             new ConfigDescription("Plus style: show chat and mission messages as subtitles with a MISSION UPDATE banner, as in Arcade. Off keeps the game's own chat.", null, new ConfigurationManagerAttributes()));
         ArcadeHud.PlusDamageAlways = config.Bind("HUD Layout", "PlusDamageAlways", true,
@@ -128,9 +133,11 @@ internal static class HudElementPositions
             "Replace the corner-shaped panel art with a plain dark rectangle once the map or weapon panel is moved away from its default corner.");
         for (int i = 1; i < Count; i++)
         {
+            TacticalX[i] = BindOffset(config, "Tactical" + Names[i] + "XPercent", 0f);
+            TacticalY[i] = BindOffset(config, "Tactical" + Names[i] + "YPercent", i == Map ? -66.4f : 0f);
             AnalogX[i] = BindOffset(config, "Analog" + Names[i] + "XPercent", 0f);
             AnalogY[i] = BindOffset(config, "Analog" + Names[i] + "YPercent", 0f);
-            if (i >= AnalogEngine) continue;
+            if (i >= AnalogEngine && i < TacticalCounters) continue;
             if (i <= Waterline || i == Rwr || i == RwrAlerts)
             {
                 NativeX[i] = BindOffset(config, Names[i] + "XPercent", 0f);
@@ -155,7 +162,7 @@ internal static class HudElementPositions
 
     /// <summary>Elements whose size, rotation and visibility the editor can change.</summary>
     internal static bool SupportsLook(int id) =>
-        id != LeftInstruments && id != RightInstruments && id != Compass && id != Waterline && id != Rwr && id != RwrAlerts
+        id != LeftInstruments && id != RightInstruments && (id != Compass || ElementLooks.TacticalPartsIn(Style.Value)) && id != Waterline && id != Rwr && id != RwrAlerts
         && (id != Weapon || !Arcade);
 
     // The raw saved text of a setting that has not been bound yet (BepInEx keeps it as an orphan).
@@ -186,6 +193,7 @@ internal static class HudElementPositions
         HudStyle.Wingman => (xAxis ? WingmanX : WingmanY)[id],
         HudStyle.Dashboard => (xAxis ? MinimalX : MinimalY)[id],
         HudStyle.Thunder => (xAxis ? ThunderX : ThunderY)[id],
+        HudStyle.Tactical => (xAxis ? TacticalX : TacticalY)[id],
         HudStyle.Analog => (xAxis ? AnalogX : AnalogY)[id],
         HudStyles.Plus => (xAxis ? PlusX : PlusY)[id],
         _ => (xAxis ? NativeX : NativeY)[id],
@@ -250,7 +258,7 @@ internal static class HudElementPositions
         // Arcade hides the native weapon art itself, so a backing would only draw a stray box.
         int mapSkin = ElementLooks.SkinOf(Map);
         bool instrument = mapSkin == 3 || (mapSkin == 0 && Style.Value == HudStyle.Analog);
-        if (map != null) UpdateBacking(Map, instrument || mapSkin == 2 || (mapSkin == 0 && plain && Moved(Map)),
+        if (map != null) UpdateBacking(Map, instrument || Style.Value == HudStyle.Tactical || (ElementLooks.TacticalPartsIn(Style.Value) && mapSkin == ElementLooks.TacticalMapSkin) || mapSkin == 2 || (mapSkin == 0 && plain && Moved(Map)),
             () => AddRect(map.transform), instrument);
         UpdateBacking(Weapon, plain && !Arcade && Moved(Weapon), () =>
         {
@@ -377,6 +385,8 @@ internal static class HudElementPositions
             _backing[id] = b;
             image.color = new Color(image.color.r, image.color.g, image.color.b, 0f);
         }
+        if (!instrument && b.Rect.TryGetComponent<Image>(out var backingImage))
+            backingImage.color = id == Map && (Style.Value == HudStyle.Tactical || (ElementLooks.TacticalPartsIn(Style.Value) && ElementLooks.SkinOf(Map) == ElementLooks.TacticalMapSkin)) ? new Color(0.025f, 0.045f, 0.07f, 0.72f) : BackingColor;
         _scratch.Clear();
         collectContent();
         if (_scratch.Count == 0) return;
@@ -451,7 +461,7 @@ internal static class HudElementPositions
         if (!Valid(id)) return false;
         if (id == Rwr) return RwrCompat.TryGetRect(out rect);
         if (id == RwrAlerts) return RwrCompat.TryGetAlertsRect(out rect);
-        if (id >= SpeedBlock) return ArcadeHud.TryGetRect(id, out rect);
+        if (id >= SpeedBlock || id == Compass && ArcadeHud.TacticalCompassSelected) return ArcadeHud.TryGetRect(id, out rect);
         if (id >= LeftInstruments && id <= Compass)
             return HudElements.TryGetGroupScreenRect(id - LeftInstruments, out rect);
         if (id == Waterline) return HudElements.TryGetGroupScreenRect(3, out rect);
@@ -513,7 +523,7 @@ internal static class HudElementPositions
     private static Sprite _maskSprite;
 
     // NuclearMinimap hides the HUD map by making the map's own graphics fully transparent.
-    private static bool NuclearMinimapHidesMap
+    internal static bool NuclearMinimapHidesMap
     {
         get
         {

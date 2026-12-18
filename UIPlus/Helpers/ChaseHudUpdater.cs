@@ -14,18 +14,25 @@ internal sealed class ChaseHudUpdater : MonoBehaviour
         // Register after the stock uGUI layout pass. Several canvases can render in one frame.
         UnityEngine.UI.CanvasUpdateRegistry.IsRebuildingLayout();
         Canvas.willRenderCanvases += HudPresentation.Reapply;
+        Canvas.willRenderCanvases += ArcadeHud.SyncTacticalMapFrame;
+        Canvas.willRenderCanvases += HudBootAnimation.RenderFrame;
         HudSwitchFrames.Initialize(this);
     }
 
     private void OnDisable()
     {
         Canvas.willRenderCanvases -= HudPresentation.Reapply;
+        Canvas.willRenderCanvases -= ArcadeHud.SyncTacticalMapFrame;
+        Canvas.willRenderCanvases -= HudBootAnimation.RenderFrame;
+        HudBootAnimation.Cancel();
         HudSwitchFrames.Dispose();
         HudPresentation.Clear();
     }
 
     private void LateUpdate()
     {
+        HudBootAnimation.RestoreFrame();
+        LegacyHudMode.Tick();
         YappinatorCompat.TryInitialize();
         CameraStateManager cam = SceneSingleton<CameraStateManager>.i;
         bool attach = Plugin.IsActive && HudViews.CameraAttached(cam) && !DynamicMap.mapMaximized;
@@ -48,6 +55,12 @@ internal sealed class ChaseHudUpdater : MonoBehaviour
         MissileIndicatorsCompat.Tick(HudElementPositions.Style.Value, !stockHud && Plugin.MatchMissileIndicators.Value);
         HudHide.Apply(stockHud);   // last: everything else has had its say this frame
         HudPresentation.Capture();
+        try { HudBootAnimation.Tick(cam); }
+        catch (System.Exception e)
+        {
+            HudBootAnimation.Cancel();
+            Plugin.Logger.LogWarning("HUD boot cancelled: " + e.Message);
+        }
         HudSwitchFrames.AfterLayout();
     }
 

@@ -217,7 +217,7 @@ internal sealed class MenuSnapshot
         {
             var (font, material, size, alignment, style, autosize, spacing, margin, overflow, wrap) =
                 (text.font, text.fontSharedMaterial, text.fontSize, text.alignment, text.fontStyle,
-                    text.enableAutoSizing, text.characterSpacing, text.margin, text.overflowMode, text.enableWordWrapping);
+                    text.enableAutoSizing, text.characterSpacing, text.margin, text.overflowMode, (text.textWrappingMode != TMPro.TextWrappingModes.NoWrap));
             appearance = g =>
             {
                 var t = (TMP_Text)g;
@@ -230,7 +230,7 @@ internal sealed class MenuSnapshot
                 t.characterSpacing = spacing;
                 t.margin = margin;
                 t.overflowMode = overflow;
-                t.enableWordWrapping = wrap;
+                t.textWrappingMode = wrap ? TMPro.TextWrappingModes.Normal : TMPro.TextWrappingModes.NoWrap;
                 t.UpdateMeshPadding();
             };
         }

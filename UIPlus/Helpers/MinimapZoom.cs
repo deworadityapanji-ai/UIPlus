@@ -247,7 +247,7 @@ internal static class MinimapZoom
                 ? SceneSingleton<FlightHud>.i.GetComponentInChildren<TextMeshProUGUI>(true) : null;
             if (sample != null) { _label.font = sample.font; _label.fontSharedMaterial = sample.fontSharedMaterial; }
             _label.fontSize = 13;
-            _label.enableWordWrapping = false;
+            _label.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
             _label.raycastTarget = false;
             _label.alignment = TextAlignmentOptions.TopLeft;
             var rt = (RectTransform)go.transform;

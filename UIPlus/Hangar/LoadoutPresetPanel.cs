@@ -153,7 +153,7 @@ internal sealed class LoadoutPresetPanel : MonoBehaviour
         scroll.content = _strip;
 
         _status = HangarUi.Label("", _panel, font, 12f, TitleMenuLayout.Dim);
-        _status.enableWordWrapping = false;
+        _status.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
         _status.overflowMode = TextOverflowModes.Ellipsis;
         TopStretch(_status.rectTransform, 53f, 26f, 6f, 6f);
         var details = _status.gameObject.AddComponent<Button>();

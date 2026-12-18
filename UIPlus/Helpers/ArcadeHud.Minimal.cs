@@ -18,6 +18,7 @@ internal static partial class ArcadeHud
 
     private static bool _minimal;
     private static RectTransform _strip, _rwrSlot, _alertSlot, _horizon, _aoaPointer;
+    private static Image _aoaPointerImage;
     private static Vector2 StripBase = new(0f, 12f);
     private static TextMeshProUGUI _wpnName, _wpnCount, _cmLine, _nextList, _spdSub, _altSub, _aoaLine, _wpnRange;
     private const float StripWidth = 1070f, BallSize = 118f, PitchScale = 2.4f;
@@ -64,7 +65,7 @@ internal static partial class ArcadeHud
     {
         TextMeshProUGUI t = Text(name, _strip, size, align);
         t.text = text;
-        t.enableWordWrapping = false;
+        t.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
         Pin(t.rectTransform, new Vector2(0f, 1f), new Vector2(width, size + 6f), at);
         return t;
     }
@@ -170,7 +171,7 @@ internal static partial class ArcadeHud
         // Failed systems (ENG FIRE...) under the strip's damage silhouette: the strip is the one
         // place to read the aircraft's state; the game's own silhouette stays hidden.
         _damageReport = StripText("Failures", 11, new Vector2(DamageBase.x - 64f, -133f), 128f, "", TextAlignmentOptions.Center);
-        _damageReport.enableWordWrapping = true;
+        _damageReport.textWrappingMode = TMPro.TextWrappingModes.Normal;
 
         TrimRwrSection(rwrFrom, rwrTo, RwrSection, false);
     }
@@ -336,6 +337,7 @@ internal static partial class ArcadeHud
         }
         _aoaPointer = Rect("Pointer", tape, new Vector2(0.5f, 0f), new Vector2(1f, 0.5f), Vector2.zero, new Vector2(10f, 3f));
         Fill(_aoaPointer, Green);
+        _aoaPointerImage = _aoaPointer.GetComponent<Image>();
     }
 
     // ---- attitude ball --------------------------------------------------------------------------
@@ -418,13 +420,15 @@ internal static partial class ArcadeHud
         _horizon.localRotation = turn;
         _horizon.localPosition = turn * new Vector3(0f, -Mathf.Clamp(pitch, -60f, 60f) * PitchScale, 0f);
 
-        // AOA pointer follows the same angle the game's AOA readout and stall horn use.
-        if (_aoaPointer != null && aircraft.cockpit != null && aircraft.cockpit.rb != null)
+        if (_aoaPointer != null)
         {
-            Vector3 v = aircraft.cockpit.transform.InverseTransformDirection(aircraft.cockpit.rb.velocity);
-            float aoa = aircraft.speed > 10f ? Mathf.Atan2(v.y, v.z) * -57.29578f : 0f;
-            float y = (Mathf.Clamp(aoa, AoaMin, AoaMax) - AoaMin) / (AoaMax - AoaMin) * AoaTapeHeight;
-            _aoaPointer.anchoredPosition = new Vector2(-1f, y);
+            _aoaPointerImage.enabled = _aoa.HasValue;
+            if (_aoa is { } aoa)
+            {
+                float y = (Mathf.Clamp(aoa.Degrees, AoaMin, AoaMax) - AoaMin) / (AoaMax - AoaMin) * AoaTapeHeight;
+                _aoaPointer.anchoredPosition = new Vector2(-1f, y);
+                _aoaPointerImage.color = aoa.Colour;
+            }
         }
     }
 
@@ -439,23 +443,23 @@ internal static partial class ArcadeHud
 
     private static void RefreshMinimal(Aircraft aircraft, List<WeaponStation> stations, WeaponStation current)
     {
-        float climb = Vector3.Dot(aircraft.CockpitRB().velocity, Vector3.up);
+        float climb = Vector3.Dot(aircraft.CockpitRB().linearVelocity, Vector3.up);
         float sound = LevelInfo.GetSpeedOfSound(aircraft.GlobalPosition().y);
         float g = Vector3.Dot(aircraft.pilots[0].GetAccel() + Vector3.up, aircraft.transform.up);
-        string maxG = Get<TextMeshProUGUI>(App<GIndicators>(), "gMaxForceLabel")?.text ?? "";
-        TextMeshProUGUI rpm = Get<TextMeshProUGUI>(App<RPMGauge>(), "rpmText");
+        string maxG = LiveReadout<GIndicators>("gMaxForceLabel")?.text ?? "";
+        TextMeshProUGUI rpm = LiveReadout<RPMGauge>("rpmText");
         string rpmText = rpm != null && !string.IsNullOrEmpty(rpm.text)
-            ? $"   {Dim("RPM")} <color={Hex(rpm.color)}>{rpm.text}</color>" : "";
+            ? $"   {Dim("RPM")} <color={Hex(rpm.color)}>{RotorRpmValue(rpm.text)}</color>" : "";
         _spdSub.text = $"{Dim("M")} {aircraft.speed / sound:F2}   {Dim("G")} {g:F1} <size=80%><alpha=#B0>{maxG}<alpha=#FF></size>{rpmText}";
         _spdSub.color = Faded(0.9f);
         _altSub.text = $"{Dim("AGL")} {UnitConverter.AltitudeReading(aircraft.radarAlt)}   {Dim("V/S")} {UnitConverter.ClimbRateReading(climb)}";
         _altSub.color = Faded(0.9f);
 
-        TextMeshProUGUI aoa = Get<TextMeshProUGUI>(App<AoADisplay>(), "AoAText");
-        bool aoaShown = aoa != null && aoa.enabled;
-        string aoaText = aoaShown ? $"<color={Hex(aoa.color)}>{aoa.text}</color>" : "--";
         float rate = aircraft.rb != null ? Mathf.Abs(Vector3.Dot(aircraft.rb.angularVelocity, Vector3.up)) * Mathf.Rad2Deg : 0f;
-        _aoaLine.text = $"{Dim("AOA")} {aoaText}   {Dim("RATE")} {rate:F1}\u00b0/s";
+        string rateText = $"{Dim("RATE")} {rate:F1}\u00b0/s";
+        _aoaLine.text = _aoa is { } aoa
+            ? $"{Dim("AOA")} <color={Hex(aoa.Colour)}>{AoaReadout.Format(aoa.Degrees)}</color>   {rateText}"
+            : rateText;
         _aoaLine.color = Faded(0.9f);
 
         int count = stations != null ? stations.Count : 0;

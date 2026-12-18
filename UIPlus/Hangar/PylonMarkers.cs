@@ -362,8 +362,8 @@ internal sealed partial class PylonMarkers : MonoBehaviour
         _dirty = false;
         foreach (Slot slot in _slots)
         {
-            bool haveLoadout = loadout?.weapons != null;
-            slot.Mount = haveLoadout && slot.Index < loadout.weapons.Count ? loadout.weapons[slot.Index] : null;
+            bool haveLoadout = loadout?.mounts != null;
+            slot.Mount = haveLoadout && slot.Index < loadout.mounts.Count ? loadout.mounts[slot.Index].WeaponMount : null;
             bool blocked = haveLoadout && slot.Set.precludingHardpointSets != null && slot.Set.BlockedByOtherHardpoint(loadout);
             slot.State = PylonLayout.State(slot.Mount != null, blocked);
             slot.Title.text = (slot.Name ?? "Pylon").ToUpperInvariant();

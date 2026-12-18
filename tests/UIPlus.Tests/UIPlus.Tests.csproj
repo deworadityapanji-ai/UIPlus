@@ -7,6 +7,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../UIPlus/Helpers/AoaReadout.cs" Link="AoaReadout.cs" />
+    <Compile Include="../../UIPlus/Helpers/HudBootMath.cs" Link="HudBootMath.cs" />
     <Compile Include="../../UIPlus/Hangar/HangarListOptions.cs" Link="HangarListOptions.cs" />
     <Compile Include="../../UIPlus/Hangar/HangarBottomOptions.cs" Link="HangarBottomOptions.cs" />
     <Compile Include="../../UIPlus/Hangar/WeaponPickerOptions.cs" Link="WeaponPickerOptions.cs" />
@@ -22,10 +24,13 @@
     <Compile Include="../../UIPlus/Helpers/WeaponStarLayout.cs" Link="WeaponStarLayout.cs" />
     <Compile Include="../../UIPlus/Menu/MenuLayout.cs" Link="MenuLayout.cs" />
     <Compile Include="../../UIPlus/Menu/Backgrounds/BackgroundPlayback.cs" Link="BackgroundPlayback.cs" />
+    <Compile Include="../../UIPlus/Helpers/HudElementRegistry.cs" Link="HudElementRegistry.cs" />
+    <Compile Include="../../UIPlus/Helpers/TacticalLayout.cs" Link="TacticalLayout.cs" />
     <Compile Include="../../UIPlus/Helpers/HudLayoutMath.cs" Link="HudLayoutMath.cs" />
     <Compile Include="../../UIPlus/Helpers/HudCanvasMath.cs" Link="HudCanvasMath.cs" />
     <Compile Include="../../UIPlus/Helpers/HudLayoutStamp.cs" Link="HudLayoutStamp.cs" />
     <Compile Include="../../UIPlus/Helpers/HudTrayLayout.cs" Link="HudTrayLayout.cs" />
+    <Compile Include="../../UIPlus/Helpers/GearTagRule.cs" Link="GearTagRule.cs" />
     <Compile Include="../../UIPlus/Helpers/TargetingScreenLayout.cs" Link="TargetingScreenLayout.cs" />
     <Compile Include="../../UIPlus/Helpers/TargetingFeedReadiness.cs" Link="TargetingFeedReadiness.cs" />
     <Reference Include="UnityEngine.CoreModule">

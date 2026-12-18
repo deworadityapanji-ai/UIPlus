@@ -222,12 +222,12 @@ internal static partial class ArcadeHud
 
         // Failed systems under the damage silhouette, as in Dashboard.
         _damageReport = StripText("Failures", 10, new Vector2(DamageBase.x - 50f, -133f), 100f, "", TextAlignmentOptions.Center);
-        _damageReport.enableWordWrapping = true;
+        _damageReport.textWrappingMode = TMPro.TextWrappingModes.Normal;
 
         _builtRwrActive = RwrCompat.Active;
         TrimRwrSection(rwrFrom, rwrTo, AnalogRwrSection, !_builtRwrActive);
         // Trimming changes the anchors' positions, so save each instrument's base afterwards.
-        for (int id = HudElementPositions.AnalogEngine; id < AnalogItems.Length; id++)
+        for (int id = HudElementPositions.AnalogEngine; id <= HudElementPositions.AnalogStores; id++)
             AnalogBases[id] = AnalogItems[id].anchoredPosition;
     }
 
@@ -602,7 +602,7 @@ internal static partial class ArcadeHud
         _aoaMark.localRotation = Quaternion.Euler(0f, 0f, 90f);
         _aoaMarkImage = Picture(_aoaMark, Triangle());
         _aoaMarkImage.color = Pointer;
-        _aoaValue = DialText(box, "AOA", 7f, new Vector2(0f, -Dial * 0.5f + 7f), MarkingDim, 28f);
+        _aoaValue = DialText(box, "", 7f, new Vector2(0f, -Dial * 0.5f + 7f), MarkingDim, 28f);
         return box;
     }
 
@@ -667,7 +667,7 @@ internal static partial class ArcadeHud
         TextMeshProUGUI t = Text("Text", plate, size, align);
         t.text = text;
         t.color = Marking;
-        t.enableWordWrapping = false;
+        t.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
         Pin(t.rectTransform, new Vector2(0f, 1f), new Vector2(width, size + 6f), at);
         return t;
     }
@@ -689,7 +689,7 @@ internal static partial class ArcadeHud
         Rotate(_altLong, Mathf.Repeat(_easeAlt, 1000f) / 1000f * 360f);
         Rotate(_altShort, Mathf.Repeat(_easeAlt, 10000f) / 10000f * 360f);
 
-        float climb = Vector3.Dot(aircraft.CockpitRB().velocity, Vector3.up) * _climbFactor;
+        float climb = Vector3.Dot(aircraft.CockpitRB().linearVelocity, Vector3.up) * _climbFactor;
         _easeClimb = Mathf.Lerp(_easeClimb, climb, ease * 0.6f);
         Rotate(_vsiNeedle, ClimbAngle(_easeClimb));
 
@@ -724,12 +724,17 @@ internal static partial class ArcadeHud
         _attAircraft.localRotation = aircraftBank;
         _attRoll.localRotation = insideOut ? horizonBank : aircraftBank;
 
-        if (_aoaMark != null && aircraft.cockpit != null && aircraft.cockpit.rb != null)
+        if (_aoaMark != null)
         {
-            Vector3 v = aircraft.cockpit.transform.InverseTransformDirection(aircraft.cockpit.rb.velocity);
-            float aoa = aircraft.speed > 10f ? Mathf.Atan2(v.y, v.z) * -57.29578f : 0f;
-            float y = (Mathf.Clamp(aoa, AoaMin, AoaMax) - AoaMin) / (AoaMax - AoaMin) * AoaGaugeHeight;
-            _aoaMark.anchoredPosition = new Vector2(18f, y);
+            _aoaMarkImage.enabled = _aoa.HasValue;
+            _aoaValue.enabled = _aoa.HasValue;
+            if (_aoa is { } aoa)
+            {
+                float y = (Mathf.Clamp(aoa.Degrees, AoaMin, AoaMax) - AoaMin) / (AoaMax - AoaMin) * AoaGaugeHeight;
+                _aoaMark.anchoredPosition = new Vector2(18f, y);
+                _aoaMarkImage.color = aoa.Colour;
+                _aoaValue.color = aoa.Colour;
+            }
         }
     }
 
@@ -745,10 +750,11 @@ internal static partial class ArcadeHud
         _aglWindow.text = "AGL " + UnitConverter.AltitudeReading(aircraft.radarAlt);
         _gWindow.text = _easeG.ToString("0.0", CultureInfo.InvariantCulture);
         _gWindow.color = _easeG > _gLimit ? ArcRed : Marking;
+        _aoaValue.text = _aoa is { } aoa ? AoaReadout.Format(aoa.Degrees) : "";
 
         // Engine window: the game's throttle wording (MIL, AB...) in its colour, or rotor RPM.
-        TextMeshProUGUI rpm = Get<TextMeshProUGUI>(App<RPMGauge>(), "rpmText");
-        TextMeshProUGUI reading = Get<TextMeshProUGUI>(App<ThrottleGauge>(), "throttleReading");
+        TextMeshProUGUI rpm = LiveReadout<RPMGauge>("rpmText");
+        TextMeshProUGUI reading = LiveReadout<ThrottleGauge>("throttleReading");
         if (rpm != null && !string.IsNullOrEmpty(rpm.text))
         {
             _engineWindow.text = rpm.text;
@@ -764,11 +770,6 @@ internal static partial class ArcadeHud
             _engineWindow.text = $"{100f * aircraft.GetInputs().throttle:F0}%";
             _engineWindow.color = Marking;
         }
-
-        // AoA pointer in the game's AoA colour (it turns to a warning colour near the stall).
-        TextMeshProUGUI aoa = Get<TextMeshProUGUI>(App<AoADisplay>(), "AoAText");
-        if (_aoaMarkImage != null)
-            _aoaMarkImage.color = aoa != null && aoa.enabled && aoa.color.g < 0.7f ? new Color(aoa.color.r, aoa.color.g, aoa.color.b, 1f) : Pointer;
 
         int count = stations != null ? stations.Count : 0;
         int index = current != null && stations != null ? stations.IndexOf(current) : -1;

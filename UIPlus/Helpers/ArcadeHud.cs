@@ -10,16 +10,6 @@ using UnityEngine.UI;
 
 namespace UIPlus.Helpers;
 
-// Dashboard was called Minimal; saved configs saying "Minimal" are carried over on load.
-public enum HudStyle { Native, Arcade, Wingman, Dashboard, Thunder, Analog }
-
-// Plus (the game's own HUD with additions) is kept in the code but left out of the style list
-// until it is ready; its value follows the listed ones. A saved "Plus" loads as Native.
-internal static class HudStyles
-{
-    internal const HudStyle Plus = (HudStyle)50;
-}
-
 // "Arcade" chase HUD: a flat, Ace Combat style layout drawn on our own canvas. It reads the same
 // aircraft data as the game's gauges. Native widgets it replaces are hidden, not destroyed, so
 // switching back to Native restores everything. All sizes are in 1920x1080 reference pixels.
@@ -53,6 +43,19 @@ internal static partial class ArcadeHud
     private static Material _fontMaterial;
 
     private static GameObject _root;
+    internal static TMP_Text BootTextSample => _root != null ? _root.GetComponentInChildren<TMP_Text>(true) : null;
+    internal static Color BootColour => _tactical ? TacticalAccent : Green;
+
+    internal static void CollectBootElements(List<Transform> elements)
+    {
+        if (_root == null || !_root.activeInHierarchy) return;
+        foreach (Transform child in _root.transform)
+        {
+            elements.Add(child);
+            foreach (var part in child.GetComponentsInChildren<HudBootPart>(true))
+                if (part.transform != child) elements.Add(part.transform);
+        }
+    }
     private static RectTransform _speed, _alt, _list, _damage;
     private static TextMeshProUGUI _speedValue, _speedExtra, _altValue, _altExtra;
     private static TextMeshProUGUI _divider, _flare;
@@ -62,7 +65,7 @@ internal static partial class ArcadeHud
     internal static ConfigEntry<string> ExtraGauges;
     internal static Color HudColour => Green;
     private static readonly List<Row> Rows = new();
-    private static readonly Dictionary<Sprite, Sprite> Cutouts = new();
+    private static readonly Dictionary<(Sprite Source, bool Trim), Sprite> Cutouts = new();
     private static float _nextSlow;
     private static Aircraft _aircraft;
 
@@ -105,8 +108,11 @@ internal static partial class ArcadeHud
         Canvas flightCanvas = want ? FlightCanvas(hud) : null;
         if (!want || flightCanvas == null || !flightCanvas.gameObject.activeInHierarchy)
         {
-            // Includes weapon view and "Hide UI", when the game switches its own HUD canvas off.
+            // This overlay has its own canvas, so it uses the same view and visibility gates.
             if (_root != null) _root.SetActive(false);
+            RestoreTacticalMap();
+            RestoreTacticalFunds();
+            RestoreSkinnedKillPopup();
             _capSupply = null;
             MapDock = Vector2.zero;
             HideNativeRange(false);
@@ -124,8 +130,9 @@ internal static partial class ArcadeHud
         var aircraft = (Aircraft)cam.followingUnit;
         if (_root == null || _aircraft != aircraft || _builtStyle != HudElementPositions.Style.Value
             || (!_plus && _hasPusher != PusherAircraft.HasPusher(aircraft))
-            || (!_plus && _builtCapacitorBar != WantCapacitorBar)
+            || (!_plus && _builtCapacitorBar != (WantCapacitorBar || _tactical))
             || (_wingman && _builtSlant != (WingmanSlant != null && WingmanSlant.Value))
+            || (!_plus && !_tactical && (_builtTacticalCompass != TacticalCompassSelected || _builtTacticalMap != TacticalMapSelected))
             || (!_plus && _builtBannerSkin != ElementLooks.SkinOf(BannerItem))
             || ((_wingman || _builtStyle == HudStyle.Arcade)
                 && (_builtSpeedSkin != ElementLooks.SkinOf(SpeedBlock) || _builtAltSkin != ElementLooks.SkinOf(AltBlock)))
@@ -140,6 +147,8 @@ internal static partial class ArcadeHud
         _root.SetActive(true);
         _root.GetComponent<Canvas>().sortingOrder = flightCanvas.sortingOrder;
         SyncNativeTray(hud);
+        _aoa = ReadAoa(aircraft);
+        if (_tactical) UpdateTacticalGaugeColours();
         if (_plus) PusherStockHud.Restore();
         else PusherStockHud.Sync(aircraft, _hasPusher, hud.GetHUDCenter(), flightCanvas, cam.mainCamera);
         if (_plus) { MapDock = Vector2.zero; HideNativeRange(false); PlaceWeaponWheel(false); TickPlus(aircraft); return; }
@@ -153,6 +162,8 @@ internal static partial class ArcadeHud
         else { if (_analog) UpdateAnalog(aircraft); else UpdateBall(aircraft); }
         SampleCapacitor(aircraft);
         Refresh(aircraft);
+        if (_builtTacticalCompass) UpdateTacticalFast(aircraft);
+        if (_tactical || ElementLooks.TacticalPartsIn(_builtStyle)) UpdateTacticalEvents();
         UpdatePusher(aircraft);
         UpdateIcons(aircraft);
         UpdateWarnings(aircraft);
@@ -203,6 +214,7 @@ internal static partial class ArcadeHud
 
     internal static void Dispose()
     {
+        ResetTacticalPresentation();
         HideNativeWeaponPanel(false);
         HideExtras(false);
         PusherStockHud.Restore();
@@ -226,19 +238,21 @@ internal static partial class ArcadeHud
 
     private static void Build(Canvas flightCanvas, FlightHud hud, Aircraft aircraft)
     {
+        ResetTacticalPresentation();
         ReleaseSilhouette();
         ReleaseDamageVisible();
         HideExtras(false);
         ReturnVectorGauges();
         if (_root != null) Object.Destroy(_root);
         Rows.Clear();
+        _nextSlow = 0f;
         _aircraft = aircraft;
         _builtContrast = Plugin.TextContrast != null ? Plugin.TextContrast.Value : TextHalo.Strength.Off;
 
         // Borrow the game's HUD colour, font and font material from the altitude readout, which the
         // game styles with its main HUD text colour and never recolours for warnings.
         Altitude altitude = hud.GetComponentInChildren<Altitude>(true);
-        if (altitude == null) altitude = Object.FindObjectOfType<Altitude>();
+        if (altitude == null) altitude = Object.FindFirstObjectByType<Altitude>();
         TextMeshProUGUI sample = altitude != null ? altitude.GetComponentInChildren<TextMeshProUGUI>(true) : null;
         sample ??= hud.GetComponentInChildren<TextMeshProUGUI>(true);
         _colorSample = sample;
@@ -269,12 +283,14 @@ internal static partial class ArcadeHud
         _analog = _builtStyle == HudStyle.Analog;
         _minimal = _builtStyle == HudStyle.Dashboard || _analog;
         _thunder = _builtStyle == HudStyle.Thunder;
+        _tactical = _builtStyle == HudStyle.Tactical;
+        if (_tactical) Green = Color.white;
         _plus = _builtStyle == HudStyles.Plus;
         _hasPusher = PusherAircraft.HasPusher(aircraft);
         _pusherFill = _pusherNeedle = null;
         _pusherInk = null;
         _pusherReverse = _pusherIdle = null;
-        _builtCapacitorBar = !_plus && WantCapacitorBar;
+        _builtCapacitorBar = !_plus && (WantCapacitorBar || _tactical);
         _ring = null;
         _starMarker = null;
         _tgtPanel = null;
@@ -311,7 +327,10 @@ internal static partial class ArcadeHud
             BuildWeaponPopup();
             return;
         }
-        if (_wingman)
+        _builtTacticalCompass = TacticalCompassSelected;
+        _builtTacticalMap = TacticalMapSelected;
+        if (_tactical) BuildTacticalLayout();
+        else if (_wingman)
         {
             BuildWingmanLayout();
         }
@@ -329,7 +348,7 @@ internal static partial class ArcadeHud
             _alt = ReadoutBlock(false, arcadeStyle: true);
 
             // The weapon display in its chosen skin: Arcade's list, or Wingman's cluster.
-            if (WingmanClusterSkin) BuildWingmanCluster(); else BuildArcadeList();
+            BuildWeaponListSkin();
         }
 
         // Wingman's HULL bar (throttle + fuel) and Thunder's data block and match bar, as extras in
@@ -348,7 +367,7 @@ internal static partial class ArcadeHud
         }
         if (!_thunder)
         {
-            BuildDataBlock();
+            if (!_tactical) BuildDataBlock();
             BuildTopBar();
         }
 
@@ -376,7 +395,7 @@ internal static partial class ArcadeHud
         _iconRight = MakeIcon("IconRight", out _iconRightFill);
         // Damage skin: 1 just the aircraft, 2 with the weapon icons (Arcade), 3 the game's own.
         _builtDamageSkin = ElementLooks.SkinOf(HudElementPositions.Damage);
-        _damageIcons = _builtDamageSkin == 2 || (_builtDamageSkin == 0 && !(_wingman || _minimal || _thunder));
+        _damageIcons = _builtDamageSkin == 2 || (_builtDamageSkin == 0 && !(_wingman || _minimal || _thunder) && _builtListSkin != ElementLooks.TacticalBlockSkin);
         if (!_damageIcons)
         {
             // Wingman and Minimal show reloads as plain bars by the counter, not as weapon icons;
@@ -385,15 +404,16 @@ internal static partial class ArcadeHud
             _iconRight.gameObject.SetActive(false);
         }
 
-        // Boxed status tags (gear, brake, auto-hover, nozzle) in a row under the aircraft.
-        _status = Rect("Status", _root.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), StatusBase,
-            new Vector2(400f, 26f));
+        // Boxed status tags share the flight readouts in Tactical.
+        _status = _tactical
+            ? Rect("Status", _speed, Vector2.zero, new Vector2(0f, 0.5f), TacticalStatusBase, new Vector2(120f, 18f))
+            : Rect("Status", _root.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), StatusBase, new Vector2(400f, 26f));
         Tags.Clear();
-        for (int i = 0; i < 4; i++) Tags.Add(MakeTag(_status));
+        for (int i = 0; i < 4; i++) Tags.Add(MakeTag(_status, leftAnchored: _tactical));
         // Thunder writes the tags into its text block instead.
         if (_thunder) _status.gameObject.SetActive(false);
         if (_thunder) BuildDamageReport();
-        _caution = MakeWarning("Caution", CautionBase);
+        _caution = MakeWarning("Caution", CautionBase, leftAnchored: _tactical);
         _pullUp = MakeWarning("PullUp", PullUpBase);
         BuildMessages();
         BuildCallout();
@@ -413,13 +433,17 @@ internal static partial class ArcadeHud
 
         // The game's own nozzle / wing-sweep / tilt gauges, moved into the Arcade layout.
         // Minimal keeps the tray inside its strip, at the right end; elsewhere it floats on its own.
-        _vector = _minimal
+        _vector = _tactical
+            ? Rect("GaugeTray", _speed, Vector2.zero, new Vector2(0f, 0.5f), TacticalTrayBase, new Vector2(116f, 116f))
+            : _minimal
             ? Rect("GaugeTray", _strip, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-14f, 0f), new Vector2(140f, 110f))
             : Rect("GaugeTray", _root.transform,
                 _wingman ? new Vector2(1f, 1f) : _thunder ? new Vector2(0f, 0f) : new Vector2(1f, 0f),
                 // Thunder's tray grows rightward from the silhouette; the others grow leftward.
                 _thunder ? new Vector2(0f, 0.5f) : new Vector2(1f, 0.5f),
                 VectorBase, new Vector2(140f, 110f));
+        if (_tactical) FinishTactical();
+        else BuildTacticalParts();
         if (_wingman) ApplySlant();
     }
 
@@ -449,6 +473,11 @@ internal static partial class ArcadeHud
     //   below: PULL UP when about to hit the ground, else STALL while stalling.
     // The game's own missile distances stay above the map (they belong to the native map panel).
     private static Tag _caution, _pullUp;
+    private static (float Degrees, Color Colour, bool Stalling)? _aoa;
+    private static readonly FieldInfo AoaMinimumSpeed = AccessTools.Field(typeof(AoADisplay), "velocityThreshold");
+    private static readonly FieldInfo AoaStallAngle = AccessTools.Field(typeof(AoADisplay), "hornThreshold");
+    private static readonly FieldInfo AoaGradientMaximum = AccessTools.Field(typeof(AoADisplay), "gradientMax");
+    private static readonly FieldInfo AoaGradient = AccessTools.Field(typeof(AoADisplay), "greenToRedGradient");
     private static Aircraft _radarAircraft;
     private static float _lockedUntil;
 
@@ -474,9 +503,9 @@ internal static partial class ArcadeHud
         if (locked) _lockedUntil = Time.timeSinceLevelLoad + 2.5f;
     }
 
-    private static Tag MakeWarning(string name, Vector2 position)
+    private static Tag MakeWarning(string name, Vector2 position, bool leftAnchored = false)
     {
-        Tag tag = MakeTag(_root.transform as RectTransform);
+        Tag tag = MakeTag(_root.transform as RectTransform, leftAnchored);
         tag.Rect.name = name;
         tag.Rect.anchoredPosition = position;
         tag.Text.fontSize = 18;
@@ -490,18 +519,9 @@ internal static partial class ArcadeHud
         Color alert = theme != null ? theme.Alert : new Color(1f, 0.25f, 0.2f);
         bool flash = Mathf.Sin(Time.timeSinceLevelLoad * 12f) > -0.3f;
 
-        // Stall: the same test as the game's stall horn.
-        AoADisplay aoaApp = App<AoADisplay>();
-        bool stalling = false;
-        if (aoaApp != null && aircraft.cockpit != null && aircraft.cockpit.rb != null)
-        {
-            Vector3 v = aircraft.cockpit.transform.InverseTransformDirection(aircraft.cockpit.rb.velocity);
-            float aoa = Mathf.Atan2(v.y, v.z) * -57.29578f;
-            stalling = aircraft.speed > GetFloat(aoaApp, "velocityThreshold", 10f)
-                       && aoa > GetFloat(aoaApp, "hornThreshold", float.MaxValue);
-        }
+        bool stalling = _aoa is { Stalling: true };
         // Ground: descending with under 5 s to impact (gear up, so landings stay quiet).
-        float climb = Vector3.Dot(aircraft.CockpitRB().velocity, Vector3.up);
+        float climb = Vector3.Dot(aircraft.CockpitRB().linearVelocity, Vector3.up);
         bool ground = climb < -5f && aircraft.radarAlt < 1500f
                       && aircraft.radarAlt / -climb < 5f
                       && aircraft.gearState == LandingGear.GearState.LockedRetracted;
@@ -522,7 +542,38 @@ internal static partial class ArcadeHud
             flash = true;
         }
         SetWarning(_caution, top, alert, flash);
-        SetWarning(_pullUp, bottom, alert, flash);
+        bool stall = bottom == "STALL";
+        bool stallFlash = HudLayoutEditor.IsOpen || Mathf.Sin(Time.timeSinceLevelLoad * 16f) > 0f;
+        SetWarning(_pullUp, bottom, stall ? _aoa.Value.Colour : alert, stall ? stallFlash : flash);
+    }
+
+    private static (float Degrees, Color Colour, bool Stalling)? ReadAoa(Aircraft aircraft)
+    {
+        if (aircraft.cockpit == null || aircraft.cockpit.rb == null) return null;
+        AoADisplay app = App<AoADisplay>();
+        float minimumSpeed = app != null && AoaMinimumSpeed?.GetValue(app) is float configuredSpeed
+            ? configuredSpeed : AoaReadout.DefaultMinimumSpeed;
+        Vector3 velocity = aircraft.cockpit.transform.InverseTransformDirection(aircraft.cockpit.rb.linearVelocity);
+        var sample = AoaReadout.Read(velocity.y, velocity.z, aircraft.speed,
+            minimumSpeed, app != null && AoaStallAngle?.GetValue(app) is float stallAngle
+                ? stallAngle : AoaReadout.DefaultStallAngle);
+        if (sample is not { } aoa) return null;
+
+        float position = AoaReadout.GradientPosition(aoa.Degrees,
+            app != null && AoaGradientMaximum?.GetValue(app) is float maximum
+                ? maximum : AoaReadout.DefaultGradientMaximum);
+        Gradient gradient = app != null ? AoaGradient?.GetValue(app) as Gradient : null;
+        if (gradient != null) return (aoa.Degrees, gradient.Evaluate(position), aoa.Stalling);
+
+        // AoADisplay's gradient places the all-clear, warning and alert keys at .5, .75 and 1.
+        ColorTheme theme = ThemeManager.Active != null ? ThemeManager.Active.ColorTheme : null;
+        Color alert = theme != null ? theme.Alert : new Color(1f, 0.25f, 0.2f);
+        Color warning = theme != null ? theme.Warning : new Color(1f, 0.8f, 0.2f);
+        Color clear = theme != null ? theme.AllClear : Green;
+        Color colour = position <= 0.75f ? Color.Lerp(clear, warning, (position - 0.5f) * 4f)
+            : Color.Lerp(warning, alert, (position - 0.75f) * 4f);
+        colour.a = 1f;
+        return (aoa.Degrees, colour, aoa.Stalling);
     }
 
     private static void SetWarning(Tag tag, string text, Color color, bool on)
@@ -545,9 +596,8 @@ internal static partial class ArcadeHud
 
     // ---- nozzle / wing / tilt gauges ------------------------------------------------------
 
-    // These are animated pictures (an icon that swings with the nozzle, wing or rotor angle), which
-    // say more than a number. They already use the HUD green, so they are moved, not redrawn. The
-    // game keeps driving them (including their 5 s fade) while they sit on our canvas.
+    // The game keeps animating the nozzle, wing and tilt gauges, including their fade,
+    // while they sit on our canvas.
     private sealed class Borrowed
     {
         internal RectTransform Node;
@@ -557,6 +607,7 @@ internal static partial class ArcadeHud
         internal Quaternion LocalRotation;
         internal Vector2 AnchorMin, AnchorMax, Pivot, SizeDelta, AnchoredPosition;
         internal Rect AuthoredRect, Footprint;
+        internal List<(Graphic graphic, Color stock, Color tactical)> Colours;
     }
 
     private sealed class TrayMeasurement
@@ -762,10 +813,10 @@ internal static partial class ArcadeHud
 
     private static void BorrowVectorGauges()
     {
-        const float gap = 18f;
+        float gap = _tactical ? 10f : 18f;
         // Thunder lines gauges up left-to-right from the tray's left edge (beside the silhouette);
         // the other styles go right-to-left from its right edge.
-        bool leftToRight = _thunder;
+        bool leftToRight = _thunder || _tactical;
         float side = leftToRight ? 1f : -1f;
         float cursor = 0f, tallest = 0f;   // x of the next gauge's leading edge, from the tray's anchored edge
         // Plus: the gear and brake/autopilot indicators share one column (brake above gear), so the
@@ -786,10 +837,11 @@ internal static partial class ArcadeHud
                 SizeDelta = node.sizeDelta, AnchoredPosition = node.anchoredPosition,
                 AuthoredRect = node.rect,
             };
-            float slot = HudTrayLayout.Slot(_minimal, _thunder, isGear || isAp);
+            float slot = _tactical ? 116f : HudTrayLayout.Slot(_minimal, _thunder, isGear || isAp);
             var (bounds, scale) = HudTrayLayout.Fit(MeasureTrayNode(node, b.AuthoredRect, node == ir,
                 node == ir ? irNeedle : null), slot);
             b.Footprint = bounds;
+            if (_tactical) CaptureTacticalGaugeColours(b);
             node.SetParent(_vector, false);
             node.anchorMin = node.anchorMax = new Vector2(leftToRight ? 0f : 1f, 0.5f);
             node.sizeDelta = b.AuthoredRect.size;
@@ -850,13 +902,21 @@ internal static partial class ArcadeHud
         Vector2 a = root.InverseTransformPoint(_vector.TransformPoint(_trayLo));
         Vector2 b = root.InverseTransformPoint(_vector.TransformPoint(_trayHi));
         Vector2 lo = Vector2.Min(a, b), hi = Vector2.Max(a, b);
+        if (_tactical)
+        {
+            Vector2 c = root.InverseTransformPoint(_vector.TransformPoint(new Vector2(_trayLo.x, _trayHi.y)));
+            Vector2 d = root.InverseTransformPoint(_vector.TransformPoint(new Vector2(_trayHi.x, _trayLo.y)));
+            lo = Vector2.Min(lo, Vector2.Min(c, d));
+            hi = Vector2.Max(hi, Vector2.Max(c, d));
+        }
         Rect area = root.rect;
         Vector2 shift = Vector2.zero;
         if (hi.x > area.xMax - margin) shift.x = area.xMax - margin - hi.x;
         if (lo.x + shift.x < area.xMin + margin) shift.x = area.xMin + margin - lo.x;
         if (hi.y > area.yMax - margin) shift.y = area.yMax - margin - hi.y;
         if (lo.y + shift.y < area.yMin + margin) shift.y = area.yMin + margin - lo.y;
-        if (shift != Vector2.zero) _vector.anchoredPosition += shift;
+        if (shift != Vector2.zero)
+            _vector.anchoredPosition += _tactical ? (Vector2)_speed.InverseTransformVector(root.TransformVector(shift)) : shift;
     }
 
     // Put the gauges back where the game had them. If the aircraft's HUD extras are gone (the
@@ -872,6 +932,7 @@ internal static partial class ArcadeHud
                 Object.Destroy(b.Node.gameObject);
                 continue;
             }
+            RestoreTacticalGaugeColours(b);
             // Preserve a real resize that happened while the node was in the tray.
             Rect current = b.Node.rect;
             if (!HudTrayLayout.SameRect(current, b.AuthoredRect))
@@ -913,8 +974,7 @@ internal static partial class ArcadeHud
 
     // ---- native readouts mirrored into Arcade ---------------------------------------------
 
-    // The game keeps calling Refresh on its gauges even while they are hidden, so their text and
-    // colours stay current. Arcade reads them instead of re-deriving each formula.
+    // Active HUD apps keep refreshing behind a CanvasGroup. UI Plus mirrors their readouts where applicable.
     private static readonly Dictionary<System.Type, HUDApp> Native = new();
     private static readonly List<(CanvasGroup group, bool owned)> HiddenExtras = new();
 
@@ -933,13 +993,22 @@ internal static partial class ArcadeHud
     private static TF Get<TF>(HUDApp app, string field) where TF : class =>
         app == null ? null : AccessTools.Field(app.GetType(), field)?.GetValue(app) as TF;
 
+    private static TextMeshProUGUI LiveReadout<T>(string field) where T : HUDApp
+    {
+        T app = App<T>();
+        return app != null && app.isActiveAndEnabled ? Get<TextMeshProUGUI>(app, field) : null;
+    }
+
+    private static string RotorRpmValue(string text) =>
+        text.StartsWith("RPM ", System.StringComparison.Ordinal) ? text.Substring(4) : text;
+
     private static float GetFloat(HUDApp app, string field, float fallback)
     {
         object value = app == null ? null : AccessTools.Field(app.GetType(), field)?.GetValue(app);
         return value is float f ? f : fallback;
     }
 
-    // Gear, auto-hover and nozzle are shown as Arcade tags, so their native icons are made invisible
+    // Gear, brake and auto-hover are shown as tags, so their native icons are made invisible
     // (they keep running, including their voice warnings).
     private static void HideExtras(bool hide)
     {
@@ -970,14 +1039,17 @@ internal static partial class ArcadeHud
     private static RectTransform _status;
     private static readonly List<Tag> Tags = new();
 
-    private static Tag MakeTag(RectTransform parent)
+    private static Tag MakeTag(RectTransform parent, bool leftAnchored)
     {
-        var tag = new Tag { Rect = Rect("Tag", parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(80f, 24f)) };
+        Vector2 centre = new(0.5f, 0.5f);
+        Vector2 anchor = leftAnchored ? new Vector2(0f, 0.5f) : centre;
+        var tag = new Tag { Rect = Rect("Tag", parent, anchor, centre, Vector2.zero, new Vector2(80f, 24f)) };
+        if (_tactical) Fill(tag.Rect, TacticalPanel);
         int before = tag.Rect.childCount;
-        Frame(tag.Rect, Green, 1.5f);
+        Frame(tag.Rect, Green, _tactical ? 1f : 1.5f);
         for (int i = before; i < tag.Rect.childCount; i++) tag.Edges.Add(tag.Rect.GetChild(i).GetComponent<Image>());
-        tag.Text = Text("Text", tag.Rect, 15, TextAlignmentOptions.Center);
-        tag.Text.characterSpacing = 4f;
+        tag.Text = Text("Text", tag.Rect, _tactical ? 11f : 15f, TextAlignmentOptions.Center);
+        tag.Text.characterSpacing = _tactical ? 1f : 4f;
         RectTransform rt = tag.Text.rectTransform;
         rt.anchorMin = Vector2.zero;
         rt.anchorMax = Vector2.one;
@@ -988,36 +1060,53 @@ internal static partial class ArcadeHud
 
     private static readonly List<(string text, Color color)> TagValues = new();
 
+    // Multirole1 and several other legacy HUD prefabs use 500 km/h. Initialize stores m/s.
+    private const float DefaultGearSpeedLimit = 500f / 3.6f;
+
     private static void UpdateTags(Aircraft aircraft)
     {
         TagValues.Clear();
         bool flash = Mathf.Sin(Time.timeSinceLevelLoad * 16f) > 0f;
         ColorTheme theme = ThemeManager.Active != null ? ThemeManager.Active.ColorTheme : null;
-        Color warning = theme != null ? theme.Warning : new Color(1f, 0.8f, 0.2f);
+        Color warning = _tactical ? TacticalAccent : theme != null ? theme.Warning : new Color(1f, 0.8f, 0.2f);
+        Color alert = _tactical ? TacticalDanger : theme != null ? theme.Alert : new Color(1f, 0.25f, 0.2f);
+        Color gearDown = _tactical ? Color.green : Green;
 
-        // Gear: green when down; flashing in the game's alert colour when down above its speed
-        // limit; flashing amber while moving.
-        GearIndicator gear = App<GearIndicator>();
-        Image gearIcon = Get<Image>(gear, "gearIcon");
-        bool moving = aircraft.gearState != LandingGear.GearState.LockedRetracted
-                      && aircraft.gearState != LandingGear.GearState.LockedExtended;
-        if (moving)
-            TagValues.Add(("GEAR", flash ? warning : Faded(0.35f)));
-        else if (gearIcon != null && gearIcon.enabled)
+        GearIndicator indicator = App<GearIndicator>();
+        float limit = Get<Aircraft>(indicator, "aircraft") == aircraft
+            ? GetFloat(indicator, "speedLimit", DefaultGearSpeedLimit)
+            : DefaultGearSpeedLimit;
+        GearTagPosition position = aircraft.gearState switch
         {
-            bool alert = theme != null && ColorsClose(gearIcon.color, theme.Alert);
-            TagValues.Add(("GEAR", alert ? (flash ? theme.Alert : Faded(0.35f)) : Green));
+            LandingGear.GearState.LockedRetracted => GearTagPosition.Retracted,
+            LandingGear.GearState.LockedExtended => GearTagPosition.Extended,
+            LandingGear.GearState.Extending or LandingGear.GearState.Retracting => GearTagPosition.Moving,
+            _ => GearTagPosition.Other,
+        };
+        ControlInputs inputs = aircraft.GetInputs();
+        var (gear, brake) = GearTagRule.Read(position, aircraft.speed, limit, inputs.throttle, inputs.brake);
+        if (gear != GearTag.Hidden)
+        {
+            Color colour = gear == GearTag.Down ? gearDown : gear == GearTag.InTransit ? warning : alert;
+            if (gear != GearTag.Down && !flash) colour.a *= 0.35f;
+            TagValues.Add(("GEAR", colour));
         }
-        Image brake = Get<Image>(gear, "brakeIcon");
-        if (brake != null && brake.enabled) TagValues.Add(("BRAKE", Green));
+        if (brake) TagValues.Add(("BRAKE", Green));
 
-        Image auto = Get<Image>(App<AutopilotIndicator>(), "icon");
-        if (auto != null && auto.enabled)
-            TagValues.Add(("AUTO HOVER", auto.color.r > 0.5f ? warning : Green));
+        if (aircraft.GetControlsFilter().IsAutoHoverEnabled())
+        {
+            float maxSpeed = GetFloat(App<AutopilotIndicator>(), "maxSpeed", 27f);
+            TagValues.Add(("AUTO HOVER", aircraft.speed > maxSpeed ? warning : Green));
+        }
+        if (_tactical)
+        {
+            var nozzle = LiveReadout<NozzleGauge>("label");
+            if (nozzle != null && nozzle.isActiveAndEnabled && !string.IsNullOrEmpty(nozzle.text))
+                TagValues.Add((nozzle.text, ColourWithAlpha(TacticalAccent, nozzle.color.a)));
+        }
 
-
-        // Lay the visible tags out as one centred row.
-        const float gap = 10f, pad = 14f;
+        float gap = _tactical ? 5f : 10f, pad = _tactical ? 6f : 14f;
+        float height = _tactical ? 18f : 24f;
         float total = 0f;
         for (int i = 0; i < Tags.Count; i++)
         {
@@ -1026,23 +1115,20 @@ internal static partial class ArcadeHud
             if (!used) continue;
             Tags[i].Text.text = TagValues[i].text;
             float width = Tags[i].Text.GetPreferredValues(TagValues[i].text).x + pad * 2f;
-            Tags[i].Rect.sizeDelta = new Vector2(width, 24f);
+            Tags[i].Rect.sizeDelta = new Vector2(width, height);
             Tags[i].Text.color = TagValues[i].color;
             foreach (Image edge in Tags[i].Edges) if (edge != null) edge.color = TagValues[i].color;
             total += width + (i > 0 ? gap : 0f);
         }
-        float x = -total / 2f;
+        float x = _tactical ? 0f : -total / 2f;
         for (int i = 0; i < TagValues.Count && i < Tags.Count; i++)
         {
             float w = Tags[i].Rect.sizeDelta.x;
             Tags[i].Rect.anchoredPosition = new Vector2(x + w / 2f, 0f);
             x += w + gap;
         }
-        _status.sizeDelta = new Vector2(Mathf.Max(total, 120f), 26f);
+        _status.sizeDelta = new Vector2(Mathf.Max(total, 120f), _tactical ? height : 26f);
     }
-
-    private static bool ColorsClose(Color a, Color b) =>
-        Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b) < 0.15f;
 
     private static string Hex(Color c) => "#" + ColorUtility.ToHtmlStringRGB(c);
 
@@ -1206,6 +1292,19 @@ internal static partial class ArcadeHud
     {
         int skin = ElementLooks.SkinOf(speed ? SpeedBlock : AltBlock);
         if (speed) _builtSpeedSkin = skin; else _builtAltSkin = skin;
+        if (skin == ElementLooks.TacticalBlockSkin)
+        {
+            float inner = speed ? 1f : 0f;
+            var align = speed ? TextAlignmentOptions.Right : TextAlignmentOptions.Left;
+            var block = Rect(speed ? "Speed" : "Altitude", _root.transform, Vector2.one * 0.5f,
+                new Vector2(inner, 0.5f), speed ? SpeedBase : AltBase, new Vector2(176f, 96f));
+            TacticalLabel("Label", block, 11f, 0f, 0f, 176f, 15f, speed ? "AIRSPEED" : "ALTITUDE MSL", align);
+            var value = TacticalLabel("Value", block, 37f, 0f, -15f, 176f, 39f, alignment: align);
+            var extra = TacticalLabel("Details", block, 12f, 0f, -54f, 176f, 42f, alignment: align);
+            if (speed) { _speedValue = value; _speedExtra = extra; }
+            else { _altValue = value; _altExtra = extra; }
+            return block;
+        }
         bool arcadeLook = skin == 1 || (skin == 0 && arcadeStyle);
         if (speed)
             return arcadeLook ? Block("Speed", true, "SPEED", out _speedValue, out _speedExtra)
@@ -1363,11 +1462,12 @@ internal static partial class ArcadeHud
         t.fontSize = size;
         t.color = Green;
         t.alignment = align;
-        t.enableWordWrapping = false;
+        t.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
         t.overflowMode = TextOverflowModes.Overflow;
         t.raycastTarget = false;
         // High contrast: a soft dark halo behind it (not in Dashboard, whose strip is already dark).
-        if (_builtContrast != TextHalo.Strength.Off && !_minimal) TextHalo.Add(t, _builtContrast);
+        if (!_minimal && (_tactical || _builtContrast != TextHalo.Strength.Off))
+            TextHalo.Add(t, _builtContrast == TextHalo.Strength.Off ? TextHalo.Strength.Soft : _builtContrast);
         return t;
     }
 
@@ -1473,9 +1573,10 @@ internal static partial class ArcadeHud
             cloneRect.pivot = sourceRect.pivot;
             cloneRect.sizeDelta = sourceRect.rect.size;
         }
-        float canvasRatio = Mathf.Clamp(display.transform.lossyScale.x / Mathf.Max(0.0001f, _damage.lossyScale.x), 0.1f, 10f);
+        float layoutScale = (_tactical ? _root.transform : _damage).lossyScale.x;
+        float canvasRatio = Mathf.Clamp(display.transform.lossyScale.x / Mathf.Max(0.0001f, layoutScale), 0.1f, 10f);
         _clone.transform.localRotation = Quaternion.identity;
-        _clone.transform.localScale = Vector3.one * (DamageScale * canvasRatio);
+        _clone.transform.localScale = Vector3.one * ((_tactical ? 0.48f : DamageScale) * canvasRatio);
         _clone.transform.localPosition = Vector3.zero;
         _clone.transform.SetAsFirstSibling();
 
@@ -1562,49 +1663,62 @@ internal static partial class ArcadeHud
 
     // The game's weapon icons appear to be light line art on an opaque dark background, which the
     // native panel hides. Make a copy whose transparency follows the brightness, once per sprite.
-    private static Sprite Cutout(Sprite source)
+    private static Sprite Cutout(Sprite source, bool trim = false)
     {
         if (source == null) return null;
-        if (Cutouts.TryGetValue(source, out Sprite cached)) return cached;
+        if (Cutouts.TryGetValue((source, trim), out Sprite cached)) return cached;
         Sprite result = null;
+        Texture2D copy = null;
         try
         {
             Texture2D texture = source.texture;
             Rect r = source.textureRect;
+            RenderTexture previous = RenderTexture.active;
             RenderTexture rt = RenderTexture.GetTemporary(texture.width, texture.height, 0,
                 RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
-            Graphics.Blit(texture, rt);
-            RenderTexture previous = RenderTexture.active;
-            RenderTexture.active = rt;
-            var copy = new Texture2D((int)r.width, (int)r.height, TextureFormat.RGBA32, false);
-            copy.ReadPixels(new Rect(r.x, r.y, r.width, r.height), 0, 0);
-            RenderTexture.active = previous;
-            RenderTexture.ReleaseTemporary(rt);
+            try
+            {
+                Graphics.Blit(texture, rt);
+                RenderTexture.active = rt;
+                copy = new Texture2D((int)r.width, (int)r.height, TextureFormat.RGBA32, false);
+                copy.ReadPixels(new Rect(r.x, r.y, r.width, r.height), 0, 0);
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(rt);
+            }
             Color32[] pixels = copy.GetPixels32();
             // Stretch brightness so the faintest sprite's brightest pixels become fully opaque.
-            int peak = 1, opaque = 0;
+            float peak = 1f;
+            int opaque = 0;
             for (int i = 0; i < pixels.Length; i++)
             {
-                int bright = Mathf.Max(pixels[i].r, Mathf.Max(pixels[i].g, pixels[i].b)) * pixels[i].a / 255;
+                int energy = Mathf.Max(pixels[i].r, Mathf.Max(pixels[i].g, pixels[i].b)) * pixels[i].a;
+                float bright = trim ? energy / 255f : energy / 255;
                 peak = Mathf.Max(peak, bright);
                 if (pixels[i].a > 250) opaque++;
             }
             for (int i = 0; i < pixels.Length; i++)
             {
-                int bright = Mathf.Max(pixels[i].r, Mathf.Max(pixels[i].g, pixels[i].b)) * pixels[i].a / 255;
+                int energy = Mathf.Max(pixels[i].r, Mathf.Max(pixels[i].g, pixels[i].b)) * pixels[i].a;
+                float bright = trim ? energy / 255f : energy / 255;
                 pixels[i] = new Color32(255, 255, 255, (byte)Mathf.Min(255, bright * 255 / peak));
             }
             if (_iconLogs++ < 4)
                 Plugin.Logger.LogInfo($"Arcade HUD icon '{source.name}': {copy.width}x{copy.height}, peak brightness {peak}/255, {100 * opaque / pixels.Length}% opaque in the source");
             copy.SetPixels32(pixels);
             copy.Apply();
-            result = Sprite.Create(copy, new Rect(0f, 0f, copy.width, copy.height), new Vector2(0.5f, 0.5f), 100f);
+            Rect bounds = trim ? TacticalIconBounds(pixels, copy.width, copy.height) : new Rect(0f, 0f, copy.width, copy.height);
+            result = Sprite.Create(copy, bounds, new Vector2(0.5f, 0.5f), 100f, 0,
+                trim ? SpriteMeshType.FullRect : SpriteMeshType.Tight);
         }
         catch (System.Exception e)
         {
+            if (copy != null) Object.Destroy(copy);
             Plugin.Logger.LogWarning("Arcade HUD: could not convert weapon icon " + source.name + ": " + e.Message);
         }
-        Cutouts[source] = result;
+        Cutouts[(source, trim)] = result;
         return result;
     }
 
@@ -1614,14 +1728,16 @@ internal static partial class ArcadeHud
     {
         // Speed and altitude change fast; the rest does not need to be rebuilt every frame.
         float speed = aircraft.speed;
-        _speedValue.text = _minimal ? BigUnits(UnitConverter.SpeedReading(speed)) : UnitConverter.SpeedReading(speed);
+        bool tacticalSpeed = !_minimal && !_thunder && _builtSpeedSkin == ElementLooks.TacticalBlockSkin;
+        bool tacticalAlt = !_minimal && !_thunder && _builtAltSkin == ElementLooks.TacticalBlockSkin;
+        _speedValue.text = _minimal || _tactical || tacticalSpeed ? BigUnits(UnitConverter.SpeedReading(speed)) : UnitConverter.SpeedReading(speed);
         // Overspeed: flash in the game's alert colour, as the native speed readout does.
         bool over = speed > GetFloat(App<SpeedGauge>(), "overspeedThreshold", float.MaxValue);
         ColorTheme colours = ThemeManager.Active != null ? ThemeManager.Active.ColorTheme : null;
         _speedValue.color = over && Mathf.Sin(Time.timeSinceLevelLoad * 16f) > 0f
-            ? (colours != null ? colours.Alert : Color.red) : Green;
+            ? (colours != null ? colours.Alert : Color.red) : tacticalSpeed ? Color.white : Green;
         string altitude = UnitConverter.AltitudeReading(aircraft.transform.position.GlobalY());
-        _altValue.text = _minimal ? BigUnits(altitude) : altitude;
+        _altValue.text = _minimal || _tactical || tacticalAlt ? BigUnits(altitude) : altitude;
         if (Time.unscaledTime < _nextSlow) return;
         _nextSlow = Time.unscaledTime + 0.1f;
 
@@ -1636,19 +1752,18 @@ internal static partial class ArcadeHud
         float sound = LevelInfo.GetSpeedOfSound(aircraft.GlobalPosition().y);
         float g = Vector3.Dot(aircraft.pilots[0].GetAccel() + Vector3.up, aircraft.transform.up);
         // Mach, G with the game's own max-G readout, and AoA in the game's colour.
-        string maxG = Get<TextMeshProUGUI>(App<GIndicators>(), "gMaxForceLabel")?.text ?? "";
+        string maxG = LiveReadout<GIndicators>("gMaxForceLabel")?.text ?? "";
         string line1 = $"M {speed / sound:F2}   G {g:F1} {maxG}";
-        TextMeshProUGUI aoa = Get<TextMeshProUGUI>(App<AoADisplay>(), "AoAText");
         string line2 = "";
-        if (aoa != null && aoa.enabled)
-            line2 = $"<color={Hex(aoa.color)}>AOA {aoa.text}</color>";
+        if (_aoa is { } aoa)
+            line2 = $"<color={Hex(aoa.Colour)}>AOA {AoaReadout.Format(aoa.Degrees)}</color>";
         _speedExtra.text = line2.Length > 0 ? line1 + "\n" + line2 : line1;
-        float climb = Vector3.Dot(aircraft.CockpitRB().velocity, Vector3.up);
+        float climb = Vector3.Dot(aircraft.CockpitRB().linearVelocity, Vector3.up);
         string altLine = "R " + UnitConverter.AltitudeReading(aircraft.radarAlt) + "   V " + UnitConverter.ClimbRateReading(climb);
         // Helicopters: rotor RPM from the game's gauge, in its own (warning) colour.
-        TextMeshProUGUI rpm = Get<TextMeshProUGUI>(App<RPMGauge>(), "rpmText");
+        TextMeshProUGUI rpm = LiveReadout<RPMGauge>("rpmText");
         if (rpm != null && !string.IsNullOrEmpty(rpm.text))
-            altLine += $"\n<color={Hex(rpm.color)}>RPM {rpm.text}</color>";
+            altLine += $"\n<color={Hex(rpm.color)}>RPM {RotorRpmValue(rpm.text)}</color>";
         _altExtra.text = altLine;
         UpdateTags(aircraft);
 
@@ -1660,7 +1775,7 @@ internal static partial class ArcadeHud
         foreach (Gauge extra in ExtraThrottle) SetGauge(extra, aircraft.GetInputs().throttle, Green);
         // Use the game's own throttle wording: per-aircraft regions such as "MIL", plus
         // "AIRBRAKE" at 0 and "AFTERBURNER" at full, in its green-to-orange colours.
-        TextMeshProUGUI reading = Get<TextMeshProUGUI>(App<ThrottleGauge>(), "throttleReading");
+        TextMeshProUGUI reading = LiveReadout<ThrottleGauge>("throttleReading");
         if (reading != null && !string.IsNullOrEmpty(reading.text))
         {
             _throttle.Percent.text = _minimal || _wingman ? Abbreviate(reading.text) : reading.text;
@@ -1682,10 +1797,13 @@ internal static partial class ArcadeHud
         else if (_analog) RefreshAnalog(aircraft, stations, current);
         else if (_minimal) RefreshMinimal(aircraft, stations, current);
         else if (_thunder) RefreshThunder(aircraft, stations, current);
+        else if (_tactical) { RefreshTactical(aircraft, stations, current); RefreshTopBar(); }
+        else if (_builtListSkin == ElementLooks.TacticalBlockSkin) RefreshTacticalWeapons(aircraft, stations, current);
         else RefreshList(aircraft, stations, count, current);
+        if (!_tactical) RefreshTacticalParts(aircraft);
         if (_starWheel != null) RefreshStarOnly(aircraft, stations, current);
         // Thunder's data block and match bar, when added to another style as extras.
-        if (!_thunder && !_plus)
+        if (!_thunder && !_plus && !_tactical)
         {
             if (!ElementLooks.Get(DataBlockItem).Hidden) RefreshThunder(aircraft, stations, current);
             else if (!ElementLooks.Get(TopBarItem).Hidden) RefreshTopBar();
@@ -1828,30 +1946,33 @@ internal static partial class ArcadeHud
     private static void ApplyOffsets()
     {
         float unit = 1080f / Mathf.Max(1, Screen.height); // screen pixels -> reference pixels
+        if (_builtTacticalCompass) Offset(_tacticalCompass, HudElementPositions.Compass, new Vector2(0f, -22f), unit);
         Offset(_speed, SpeedBlock, SpeedBase, unit);
-        Offset(_alt, AltBlock, AltBase, unit);
+        if (!_tactical) Offset(_alt, AltBlock, AltBase, unit);
         Offset(_starWheel, WeaponWheelItem, StarWheelBase, unit);
         Offset(_arcs, MissileArcsItem, MissileArcsBase, unit);
         Offset(_fuelTape, FuelTapeItem, _fuelTapeBase, unit);
         Offset(_throttleTape, ThrottleTapeItem, _throttleTapeBase, unit);
         Offset(_list, WeaponList, ListBase, unit);
-        Offset(_status, StatusRow, StatusBase, unit);
+        Offset(_status, StatusRow, _tactical ? TacticalStatusBase : StatusBase, unit);
         Offset(_strip, StripItem, StripBase, unit);
-        Offset(_vector, VectorGauges, _minimal ? new Vector2(-14f, 0f) : VectorBase, unit);
+        Offset(_vector, VectorGauges, _tactical ? TacticalTrayBase : _minimal ? new Vector2(-14f, 0f) : VectorBase, unit);
         if (!_minimal) KeepTrayOnScreen();
-        if (_caution != null) Offset(_caution.Rect, Caution, CautionBase, unit);
+        if (_caution != null) Offset(_caution.Rect, Caution, _tactical ? new Vector2(Screen.width * unit * 0.5f - 120f, 0f) : CautionBase, unit);
         if (_pullUp != null) Offset(_pullUp.Rect, PullUp, PullUpBase, unit);
-        Offset(_damage, HudElementPositions.Damage, DamageBase - new Vector2(_minimal ? _stripTrim : 0f, 0f), unit);
+        if (!_tactical) Offset(_damage, HudElementPositions.Damage, DamageBase - new Vector2(_minimal ? _stripTrim : 0f, 0f), unit);
         Offset(_bars, BarsItem, BarsBase, unit);
         if (_analog)
         {
-            for (int id = HudElementPositions.AnalogEngine; id < AnalogItems.Length; id++)
+            for (int id = HudElementPositions.AnalogEngine; id <= HudElementPositions.AnalogStores; id++)
                 Offset(AnalogItems[id], id, AnalogBases[id], unit);
             if (_rwrBezel != null && _strip.lossyScale.x != 0f)
                 _rwrBezel.position = _rwrSlot.position + (Vector3)HudElementPositions.PixelOffset(HudElementPositions.Rwr);
         }
-        Offset(_dataBlock, DataBlockItem, DataBlockBase, unit);
-        Offset(_topBar, TopBarItem, TopBarBase, unit);
+        if (_tactical) PlaceTacticalMission(unit);
+        else Offset(_dataBlock, DataBlockItem, DataBlockBase, unit);
+        if (!_plus && !_tactical) PlaceTacticalParts(unit);
+        Offset(_topBar, TopBarItem, !_tactical && TacticalCompassVisible ? TacticalTopBarBase : TopBarBase, unit);
         Offset(_ring, RingItem, RingBase, unit);
         Offset(_killFeed, KillFeedItem, KillFeedBase, unit);
         Offset(_subtitle, SubtitleItem, SubtitleBase, unit);
@@ -1892,6 +2013,8 @@ internal static partial class ArcadeHud
         // Child offsets are screen distances even when the panel is scaled or turned.
         if (_minimal && rect.parent == _strip && _strip.lossyScale.x != 0f)
             px = _strip.InverseTransformVector(HudElementPositions.PixelOffset(id));
+        if (_tactical && rect.parent == _speed && _speed.lossyScale.x != 0f)
+            px = _speed.InverseTransformVector(_root.transform.TransformVector(px));
         if (!LookBase.TryGetValue(rect, out var built))
             LookBase[rect] = built = (rect.localScale, rect.localRotation);
         float k = ElementLooks.ScaleFactor(id);
@@ -1907,7 +2030,8 @@ internal static partial class ArcadeHud
     internal static bool TryGetRect(int id, out Rect rect)
     {
         rect = default;
-        RectTransform target = id == SpeedBlock ? _speed : id == AltBlock ? _alt : id == WeaponList ? _list
+        RectTransform target = id >= HudElementPositions.TacticalCounters ? TacticalExtraRect(id)
+            : _builtTacticalCompass && id == HudElementPositions.Compass ? _tacticalCompass : id == SpeedBlock ? _speed : id == AltBlock ? _alt : id == WeaponList ? _list
             : id == StatusRow ? _status
             : id == VectorGauges ? (BorrowedGauges.Count > 0 ? _vector : null)
             : id == Caution && _caution != null && _caution.Rect.gameObject.activeSelf ? _caution.Rect

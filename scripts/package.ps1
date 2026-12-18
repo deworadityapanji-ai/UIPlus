@@ -6,7 +6,7 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'background-assets.ps1')
 $repo = Split-Path -Parent $PSScriptRoot
-$dll = Join-Path $repo "UIPlus\bin\$Configuration\net472\UIPlus.dll"
+$dll = Join-Path $repo "UIPlus\bin\$Configuration\netstandard2.1\UIPlus.dll"
 if (-not (Test-Path -LiteralPath $dll -PathType Leaf)) { throw 'Build UI Plus before packaging it.' }
 
 if (-not $OutputPath) {

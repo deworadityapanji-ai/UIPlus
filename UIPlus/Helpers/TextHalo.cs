@@ -72,7 +72,7 @@ internal sealed class TextHalo : MonoBehaviour
         if (_halo.fontStyle != _source.fontStyle) _halo.fontStyle = _source.fontStyle;
         _halo.characterSpacing = _source.characterSpacing;
         _halo.lineSpacing = _source.lineSpacing;
-        _halo.enableWordWrapping = _source.enableWordWrapping;
+        _halo.textWrappingMode = _source.textWrappingMode != TMPro.TextWrappingModes.NoWrap ? TMPro.TextWrappingModes.Normal : TMPro.TextWrappingModes.NoWrap;
         _halo.overflowMode = _source.overflowMode;
         _halo.richText = _source.richText;
         var color = new Color(0f, 0f, 0f, _alpha * _source.color.a * _source.alpha);

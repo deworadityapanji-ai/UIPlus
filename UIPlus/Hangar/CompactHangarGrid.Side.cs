@@ -38,7 +38,7 @@ internal sealed partial class CompactHangarGrid
         {
             if (string.IsNullOrEmpty(text)) return true;
             _footerDescription = HangarUi.Label("", _panel, _footerDetail, 12f, TitleMenuLayout.Dim);
-            _footerDescription.enableWordWrapping = true;
+            _footerDescription.textWrappingMode = TMPro.TextWrappingModes.Normal;
             _footerDescription.overflowMode = TextOverflowModes.Ellipsis;
             _footerDescription.alignment = TextAlignmentOptions.TopLeft;
             if (InventoryHover?.GetValue(_inventory) is HoverText hover)

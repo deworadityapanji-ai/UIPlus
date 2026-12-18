@@ -83,13 +83,14 @@ internal static partial class ArcadeHud
     private static void BuildTopBar()
     {
         _topBar = Rect("FactionBar", _root.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), TopBarBase, new Vector2(TopBarWidth, 46f));
-        RectTransform bar = Rect("Bar", _topBar, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -18f), new Vector2(TopBarWidth, 10f));
+        float barHeight = _tactical ? 4f : 10f;
+        RectTransform bar = Rect("Bar", _topBar, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -18f), new Vector2(TopBarWidth, barHeight));
         _enemyImage = bar.gameObject.AddComponent<Image>();
         _enemyImage.raycastTarget = false;
-        _ownFill = Rect("Own", bar, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(TopBarWidth * 0.5f, 10f));
+        _ownFill = Rect("Own", bar, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(TopBarWidth * 0.5f, barHeight));
         _ownImage = _ownFill.gameObject.AddComponent<Image>();
         _ownImage.raycastTarget = false;
-        Fill(Rect("Middle", bar, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(2f, 16f)), new Color(1f, 1f, 1f, 0.8f));
+        Fill(Rect("Middle", bar, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(2f, _tactical ? 8f : 16f)), new Color(1f, 1f, 1f, 0.8f));
         _ownLabel = Text("OwnLabel", _topBar, 14, TextAlignmentOptions.Left);
         Pin(_ownLabel.rectTransform, new Vector2(0f, 1f), new Vector2(240f, 18f), Vector2.zero);
         _enemyLabel = Text("EnemyLabel", _topBar, 14, TextAlignmentOptions.Right);
@@ -148,17 +149,18 @@ internal static partial class ArcadeHud
         string spd = UnitConverter.SpeedReading(speed);
         sb.AppendLine($"{Line("SPD", over ? $"<color={alert}>{spd}</color>" : spd)}   {Line("M", $"{speed / sound:F2}")}");
         sb.AppendLine($"{Line("ALT", UnitConverter.AltitudeReading(aircraft.transform.position.GlobalY()))}   {Line("AGL", UnitConverter.AltitudeReading(aircraft.radarAlt))}");
-        float climb = Vector3.Dot(aircraft.CockpitRB().velocity, Vector3.up);
+        float climb = Vector3.Dot(aircraft.CockpitRB().linearVelocity, Vector3.up);
         sb.AppendLine(Line("V/S", UnitConverter.ClimbRateReading(climb)));
         float g = Vector3.Dot(aircraft.pilots[0].GetAccel() + Vector3.up, aircraft.transform.up);
-        string maxG = Get<TextMeshProUGUI>(App<GIndicators>(), "gMaxForceLabel")?.text ?? "";
-        TextMeshProUGUI aoa = Get<TextMeshProUGUI>(App<AoADisplay>(), "AoAText");
-        string aoaText = aoa != null && aoa.enabled ? $"<color={Hex(aoa.color)}>{aoa.text}</color>" : "--";
-        sb.AppendLine($"{Line("G", $"{g:F1} <size=80%>{maxG}</size>")}   {Line("AOA", aoaText)}");
+        string maxG = LiveReadout<GIndicators>("gMaxForceLabel")?.text ?? "";
+        sb.Append(Line("G", $"{g:F1} <size=80%>{maxG}</size>"));
+        if (_aoa is { } aoa)
+            sb.Append($"   {Line("AOA", $"<color={Hex(aoa.Colour)}>{AoaReadout.Format(aoa.Degrees)}</color>")}");
+        sb.AppendLine();
 
         // Throttle in War Thunder's words: WEP on afterburner.
         float throttle = aircraft.GetInputs().throttle;
-        TextMeshProUGUI reading = Get<TextMeshProUGUI>(App<ThrottleGauge>(), "throttleReading");
+        TextMeshProUGUI reading = LiveReadout<ThrottleGauge>("throttleReading");
         string thr = $"{throttle * 100f:F0}%";
         if (reading != null && !string.IsNullOrEmpty(reading.text))
         {
@@ -171,9 +173,9 @@ internal static partial class ArcadeHud
         if (fuel < 0.15f) fuelText = $"<color={alert}>{fuelText}</color>";
         else if (fuel < 0.3f) fuelText = $"<color={warn}>{fuelText}</color>";
         sb.AppendLine($"{Line("THR", thr)}   {Line("FUEL", fuelText)}  {FuelEndurance(aircraft, alert, warn)}");
-        TextMeshProUGUI rpm = Get<TextMeshProUGUI>(App<RPMGauge>(), "rpmText");
+        TextMeshProUGUI rpm = LiveReadout<RPMGauge>("rpmText");
         bool hasRpm = rpm != null && !string.IsNullOrEmpty(rpm.text);
-        if (hasRpm) sb.Append(Line("RPM", $"<color={Hex(rpm.color)}>{rpm.text}</color>"));
+        if (hasRpm) sb.Append(Line("RPM", $"<color={Hex(rpm.color)}>{RotorRpmValue(rpm.text)}</color>"));
         if (_thunder && _hasPusher)
         {
             if (hasRpm) sb.Append("   ");
@@ -187,7 +189,8 @@ internal static partial class ArcadeHud
         if (TagValues.Count > 0)
         {
             var tags = new List<string>();
-            foreach (var (text, colour) in TagValues) tags.Add($"<color={Hex(colour)}>{text}</color>");
+            foreach (var (text, colour) in TagValues)
+                tags.Add($"<color=#{ColorUtility.ToHtmlStringRGBA(colour)}>{text}</color>");
             sb.AppendLine(string.Join("  ·  ", tags));
         }
 
@@ -267,7 +270,7 @@ internal static partial class ArcadeHud
         if (_countPhase >= 0) StepBuildingCount();
         int total = _ownBuildings + _enemyBuildings;
         float share = total > 0 ? (float)_ownBuildings / total : 0.5f;
-        _ownFill.sizeDelta = new Vector2(TopBarWidth * share, 10f);
+        _ownFill.sizeDelta = new Vector2(TopBarWidth * share, _ownFill.sizeDelta.y);
         ColorTheme theme = ThemeManager.Active != null ? ThemeManager.Active.ColorTheme : null;
         // Either each side's own faction colour, or relative to you: the game's friendly and
         // hostile unit colours (which follow its colour / accessibility settings).

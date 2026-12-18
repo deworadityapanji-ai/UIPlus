@@ -3,7 +3,7 @@
 {
   "mission": "airborne",
   "mods": "mirror",
-  "plugins": ["../../UIPlus/bin/Release/net472", "../../../NO-ChaseCamPlus/ChaseCamPlus/bin/Release/net472"],
+  "plugins": ["../../UIPlus/bin/Release/netstandard2.1", "../../../NO-ChaseCamPlus/ChaseCamPlus/bin/Release/net472"],
   "timeout": 900,
   "config": { "UIPlus": { "Debug": { "LogHudSwitchFrames": true } } },
   "steps": [

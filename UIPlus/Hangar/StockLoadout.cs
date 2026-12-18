@@ -70,9 +70,9 @@ internal sealed class StockLoadout
         if (standards == null || index < 0) return result;
         foreach (StandardLoadout standard in standards)
         {
-            var weapons = standard?.loadout?.weapons;
+            var weapons = standard?.loadout?.mounts;
             if (standard == null || standard.disabled || weapons == null || index >= weapons.Count) continue;
-            string key = MountKey(weapons[index]);
+            string key = MountKey(weapons[index].WeaponMount);
             if (!string.IsNullOrEmpty(key)) result.Add(key);
         }
         return result;

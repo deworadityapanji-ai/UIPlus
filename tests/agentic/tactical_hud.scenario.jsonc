@@ -1,0 +1,21 @@
+// Visual review only. Run with --resolution 1920x1080 and again with --resolution 2560x1440.
+// screenshot steps invoke the same capture as `call screenshot`; review PNGs, no visual PASS is claimed.
+{
+  "mission": "airborne",
+  "mods": "clean",
+  "plugins": ["../../UIPlus/bin/Release/netstandard2.1", "../../../NO-ChaseCamPlus/ChaseCamPlus/bin/Release/net472"],
+  "timeout": 180,
+  "config": { "UIPlus": { "HUD Layout": { "HudStyle": "Tactical" } } },
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "live aircraft required for HUD review" },
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 359, "throttle": 0.8 } },
+    { "wait": { "path": "own.alive", "eq": true }, "timeout": 50, "hold": 40 },
+    { "camera": { "mode": "cockpit", "hdg_deg": 0, "pitch_deg": 0 } },
+    { "wait": { "path": "own.alive", "eq": true }, "timeout": 5, "hold": 2 },
+    { "screenshot": { "name": "tactical_cockpit" } },
+    { "act": { "press": "Switch View", "seconds": 0.1 } },
+    { "wait": { "path": "own.alive", "eq": true }, "timeout": 5, "hold": 2 },
+    { "screenshot": { "name": "tactical_chase" } },
+    { "check": { "path": "own.alive", "eq": true }, "label": "aircraft survived capture sequence; screenshots need visual review" }
+  ]
+}

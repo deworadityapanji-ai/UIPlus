@@ -50,6 +50,21 @@ internal static partial class HudElements
     private static readonly List<GameObject> Left = new();
     private static readonly List<GameObject> Right = new();
     private static readonly List<GameObject> Compass = new();
+    private static readonly Dictionary<GameObject, MaskState> ReplacementMasks = new();
+    internal static void CollectBootElements(List<Transform> elements)
+    {
+        var hud = SceneSingleton<FlightHud>.i;
+        if (hud != null && (_root != hud.transform || IsStale())) Rescan(hud);
+        foreach (var node in Left) if (node != null && !IsMasked(node)) elements.Add(node.transform);
+        foreach (var node in Right) if (node != null && !IsMasked(node)) elements.Add(node.transform);
+        foreach (var node in Compass)
+            if (node != null)
+            {
+                if (node.GetComponent<Bearing>() != null) HudBootPart.Mark(node.transform, HudBootStage.Index);
+                elements.Add(node.transform);
+            }
+        if (hud != null && hud.waterline != null) elements.Add(hud.waterline.transform);
+    }
     private static readonly Dictionary<GameObject, bool> HudViewVisibility = new();
 
     private sealed class AttachmentPose
@@ -94,13 +109,13 @@ internal static partial class HudElements
     internal static void Initialize()
     {
         if (_initialized) return;
-        PlayerSettings.OnApplyOptions += RestoreAttachments;
+        PlayerSettings.OnApplyOptions.AddListener(typeof(HudElements), RestoreAttachments);
         _initialized = true;
     }
 
     internal static void Dispose()
     {
-        if (_initialized) PlayerSettings.OnApplyOptions -= RestoreAttachments;
+        if (_initialized) PlayerSettings.OnApplyOptions.RemoveListener(typeof(HudElements));
         _initialized = false;
         if (_renderListening) Canvas.willRenderCanvases -= BeforeCanvasRender;
         _renderListening = false;
@@ -166,7 +181,7 @@ internal static partial class HudElements
             pose.Node.localScale = pose.LocalScale;
             pose.Node.localPosition = pose.LocalPosition;
             pose.Node.localRotation = pose.LocalRotation;
-            if (pose.Node.gameObject.activeSelf != pose.WasActive) pose.Node.gameObject.SetActive(pose.WasActive);
+            if (pose.Node.gameObject.activeSelf != pose.WasActive) pose.Node.gameObject.SetActive(pose.WasActive && !LegacyHudMode.Physical);
         }
         for (int i = 0; i < _attachedCount; i++)
             if (Attached[i].Node != null && Attached[i].Parent != null)
@@ -176,6 +191,7 @@ internal static partial class HudElements
 
     internal static void AttachToCamera(CameraStateManager cam, bool hudView)
     {
+        if (LegacyHudMode.Physical) return;
         FlightHud hud = SceneSingleton<FlightHud>.i;
         if (hud == null || cam.mainCamera == null || cam.followingUnit == null) return;
         if (_root != hud.transform || IsStale()) Rescan(hud);
@@ -310,11 +326,13 @@ internal static partial class HudElements
 
     private static void BeforeCanvasRender()
     {
+        if (LegacyHudMode.Physical) return;
         if (_inRenderCallback || _presentationFrame != Time.frameCount || _presentationCanvas == null
             || !_presentationCanvas.isActiveAndEnabled || !Plugin.IsActive || DynamicMap.mapMaximized)
             return;
         CameraStateManager cam = SceneSingleton<CameraStateManager>.i;
         if (!HudViews.CameraAttached(cam) || cam.followingUnit == null) return;
+        HudBootAnimation.RestoreFrame();
         _inRenderCallback = true;
         try
         {
@@ -353,7 +371,7 @@ internal static partial class HudElements
             foreach (HelmetVisibility readout in HelmetReadouts)
                 if (readout.Node != null && readout.Node.activeSelf) readout.Node.SetActive(false);
         }
-        finally { _inRenderCallback = false; }
+        finally { _inRenderCallback = false; HudBootAnimation.RenderFrame(); }
     }
 
     private static void ReportDrift(string detail)
@@ -453,6 +471,7 @@ internal static partial class HudElements
         FlightHud hud = SceneSingleton<FlightHud>.i;
         if (hud == null)
         {
+            RestoreReplacementMasks();
             RestoreAttachments();
             _root = null;
             return;
@@ -461,24 +480,28 @@ internal static partial class HudElements
         if (_root != hud.transform || IsStale())
             Rescan(hud);
 
-        Show(Left, left != HudAttachment.Hidden, hudView);
-        Show(Right, right != HudAttachment.Hidden, hudView);
-        Show(Compass, compass != HudAttachment.Hidden, hudView);
+        bool replacing = ArcadeHud.NativeInstrumentsHidden && !LegacyHudMode.Physical;
+        if (!replacing) RestoreReplacementMasks();
+        Show(Left, left != HudAttachment.Hidden, hudView, replacing && left == HudAttachment.Hidden);
+        Show(Right, right != HudAttachment.Hidden, hudView, replacing && right == HudAttachment.Hidden);
+        Show(Compass, compass != HudAttachment.Hidden && !(ArcadeHud.CustomHudActive && ArcadeHud.TacticalCompassSelected), hudView);
 
     }
 
     internal static void RestoreHudViewVisibility()
     {
+        RestoreReplacementMasks();
         RestoreAttachments();
         RestoreHelmetDuplicates();
         foreach (var saved in HudViewVisibility)
-            if (saved.Key != null && saved.Key.activeSelf != saved.Value) saved.Key.SetActive(saved.Value);
+            if (saved.Key != null && saved.Key.activeSelf != saved.Value) saved.Key.SetActive(saved.Value && !LegacyHudMode.Physical);
         HudViewVisibility.Clear();
     }
 
     /// <summary>Puts every group back, for leaving chase.</summary>
     internal static void ShowAll()
     {
+        RestoreReplacementMasks();
         RestoreAttachments();
         RestoreHelmetDuplicates();
         if (_root == null)
@@ -489,16 +512,69 @@ internal static partial class HudElements
         Show(Compass, true);
     }
 
-    private static void Show(List<GameObject> group, bool show, bool hudView = false)
+    private static void Show(List<GameObject> group, bool show, bool hudView = false, bool mask = false)
     {
+        // 0.35 skips inactive HUDApps. Keep the replaced widgets active and hide their graphics.
+        show |= mask;
+        if (show && LegacyHudMode.Physical) return;
         foreach (GameObject element in group)
         {
+            if (element != null && mask) MaskReplacement(element);
             if (element != null && element.activeSelf != show)
             {
                 if (hudView && !HudViewVisibility.ContainsKey(element)) HudViewVisibility.Add(element, element.activeSelf);
                 element.SetActive(show);
             }
         }
+    }
+
+    // The group is reused, never destroyed: a restore and a re-mask can fall in the same frame (a view
+    // switch), and Destroy only lands at the frame's end, so a fresh AddComponent would fail. A group
+    // the game put there itself gets its own values back on restore.
+    private static void MaskReplacement(GameObject element)
+    {
+        if (ReplacementMasks.TryGetValue(element, out MaskState state) && state.Group != null)
+        {
+            state.Group.alpha = 0f;
+            state.Group.blocksRaycasts = false;
+            state.Masked = true;
+            ReplacementMasks[element] = state;
+            return;
+        }
+        CanvasGroup group = element.GetComponent<CanvasGroup>();
+        state = group != null
+            ? new MaskState { Group = group, Alpha = group.alpha, BlocksRaycasts = group.blocksRaycasts }
+            : new MaskState { Group = element.AddComponent<CanvasGroup>(), Alpha = 1f, BlocksRaycasts = true };
+        if (state.Group == null) return;
+        state.Group.alpha = 0f;
+        state.Group.blocksRaycasts = false;
+        state.Masked = true;
+        ReplacementMasks[element] = state;
+    }
+
+    private static bool IsMasked(GameObject element) =>
+        ReplacementMasks.TryGetValue(element, out MaskState state) && state.Masked && state.Group != null;
+
+    private static void RestoreReplacementMasks()
+    {
+        if (ReplacementMasks.Count == 0) return;
+        foreach (GameObject element in new List<GameObject>(ReplacementMasks.Keys))
+        {
+            MaskState state = ReplacementMasks[element];
+            if (state.Group == null || !state.Masked) continue;
+            state.Group.alpha = state.Alpha;
+            state.Group.blocksRaycasts = state.BlocksRaycasts;
+            state.Masked = false;
+            ReplacementMasks[element] = state;
+        }
+    }
+
+    private struct MaskState
+    {
+        public CanvasGroup Group;
+        public float Alpha;
+        public bool BlocksRaycasts;
+        public bool Masked;
     }
 
     /// <summary>
@@ -532,6 +608,8 @@ internal static partial class HudElements
 
     private static void Rescan(FlightHud hud)
     {
+        RestoreReplacementMasks();
+        ReplacementMasks.Clear();
         RestoreAttachments();
         _root = hud.transform;
         OwnedLayouts.RemoveAll(layout => layout == null);
@@ -652,7 +730,7 @@ internal static partial class HudElements
     {
         foreach (HelmetVisibility readout in HelmetReadouts)
             if (readout.Node != null && readout.Node.activeSelf != readout.Active)
-                readout.Node.SetActive(readout.Active);
+                readout.Node.SetActive(readout.Active && !LegacyHudMode.Physical);
     }
 
     private static void AddInstrument(List<GameObject> group, Component instrument)

@@ -33,6 +33,9 @@ internal sealed class SettingsPage : MonoBehaviour
     // setting does not exist (or has an unsupported type) are skipped.
     private static readonly (string Section, string Key, string Label)[] Layout =
     {
+        (null, null, "HUD STARTUP"),
+        ("HUD", "Boot animation", "Boot animation"),
+        ("HUD", "Also on air start", "Also on air start"),
         (null, null, "WHERE THE HUD SHOWS"),
         ("Chase HUD", "FlightHud", "Chase view"),
         (HudViews.Section, "ShowInCockpit", "Cockpit view"),
@@ -52,6 +55,9 @@ internal sealed class SettingsPage : MonoBehaviour
         ("Minimap", "Zoom", "Minimap zoom"),
         ("HUD Layout", "PlainBackingWhenMoved", "Plain map backing when moved"),
         ("Compatibility", "FixTargetArrow", "Fix the target arrow for targets behind you"),
+        (null, null, "MESSAGES"),
+        ("Messages", "Chat name colours", "Chat name colours"),
+        ("HUD Layout", "PlusSubtitles", "Plus: chat and mission subtitles"),
         (null, null, "STEADY HUD"),
         ("Steady HUD", "SteadyMarkers", "Steady target markers (no sway)"),
         ("Steady HUD", "UprightHudCentre", "Keep the HUD centre upright"),
@@ -302,7 +308,7 @@ internal sealed class SettingsPage : MonoBehaviour
         TMP_Text text = note.GetComponent<TMP_Text>();
         text.text = message;
         text.alignment = TextAlignmentOptions.MidlineLeft;
-        text.enableWordWrapping = wrap;
+        text.textWrappingMode = wrap ? TMPro.TextWrappingModes.Normal : TMPro.TextWrappingModes.NoWrap;
         text.enableAutoSizing = true;
         text.fontSizeMax = small ? text.fontSize * 0.85f : text.fontSize;
         text.fontSizeMin = Mathf.Max(10f, text.fontSizeMax * 0.7f);
@@ -415,7 +421,7 @@ internal sealed class SettingsPage : MonoBehaviour
         TMP_Text text = title.GetComponent<TMP_Text>();
         text.text = heading;
         text.alignment = TextAlignmentOptions.Center;
-        text.enableWordWrapping = false;
+        text.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
         TopStretch((RectTransform)title.transform, _panelY, HeadingHeight, Inset, Inset);
         _panelY += HeadingHeight + RowGap;
     }
@@ -459,7 +465,7 @@ internal sealed class SettingsPage : MonoBehaviour
         TMP_Text text = title.GetComponent<TMP_Text>();
         text.text = label;
         text.alignment = TextAlignmentOptions.MidlineLeft;
-        text.enableWordWrapping = false;
+        text.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
         if (big) text.fontSize *= 1.2f;
 
         GameObject part = Part(controlPart);
@@ -598,7 +604,7 @@ internal sealed class SettingsPage : MonoBehaviour
             readout.SetActive(true);
             value = readout.GetComponent<TMP_Text>();
             value.alignment = TextAlignmentOptions.MidlineRight;
-            value.enableWordWrapping = false;
+            value.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
             var rect = (RectTransform)readout.transform;
             rect.anchorMin = rect.anchorMax = new Vector2(1f, 0.5f);
             rect.pivot = new Vector2(1f, 0.5f);

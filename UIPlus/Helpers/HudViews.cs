@@ -36,10 +36,10 @@ internal static class HudViews
         return HudViewPolicy.Resolve(stockView, ArcadeCamBridge.HudViewShowing);
     }
 
-    internal static bool Showing(CameraStateManager cam) => HudViewPolicy.Shows(Current(cam),
+    internal static bool Showing(CameraStateManager cam) => !HudHide.GameUiHidden && !LegacyHudMode.Physical && HudViewPolicy.Shows(Current(cam),
         Plugin.FlightHud?.Value == true, Orbit?.Value == true, Cockpit?.Value == true, HudView?.Value == true);
 
-    internal static bool CameraAttached(CameraStateManager cam) => HudViewPolicy.AttachesToCamera(Current(cam),
+    internal static bool CameraAttached(CameraStateManager cam) => !LegacyHudMode.Physical && HudViewPolicy.AttachesToCamera(Current(cam),
         Plugin.FlightHud?.Value == true, HudView?.Value == true);
 
     internal static bool ShowingNow => Showing(SceneSingleton<CameraStateManager>.i);

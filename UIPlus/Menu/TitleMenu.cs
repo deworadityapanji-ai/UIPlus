@@ -50,6 +50,10 @@ internal static class TitleMenuStart
             _watching = false;
             return;
         }
+        // Unity 6 can create the title before plugin patches are installed. Recover a missed Start.
+        if (_attached == null && !Chainloader.PluginInfos.ContainsKey(LayoutMod))
+            foreach (MainMenu menu in Resources.FindObjectsOfTypeAll<MainMenu>())
+                if (menu != null && menu.gameObject.scene == scene) { Postfix(menu); break; }
         float now = Time.unscaledTime;
         if (!_watching || _sceneHandle != scene.handle || _wanted != style || _wantedSide != side)
         {
@@ -78,7 +82,7 @@ internal sealed class TitleMenu : MonoBehaviour
     private static readonly FieldInfo Overlay = AccessTools.Field(typeof(MainMenu), "overlayMenuLayer");
     private static readonly FieldInfo Missions = AccessTools.Field(typeof(MainMenu), "missionsButton");
     private static readonly string[] ModalFields =
-        { "unableToConnect", "disconnectNotification", "roadmapPanel", "controlChangesPanel", "inputSystemUpdatePanel", "openMissionEditorMenu" };
+        { "unableToConnect", "disconnectNotification", "roadmapPanel", "controlChangesPanel", "inputSystemUpdatePanel", "engineUpdatePanel", "openMissionEditorMenu" };
 
     private readonly List<GameObject> _modals = new();
     private readonly List<Selectable> _navigation = new();
@@ -268,7 +272,7 @@ internal sealed class TitleMenu : MonoBehaviour
         _panels = new TitleMenuPanels(_snapshot, logo, news, tips, version, new Vector2(SideRail.Width + 22f, newsBottom), _layout);
         _layout.RefreshRows();
         _layout.ValidateGeometry(logo);
-        ThemeManager.ThemeGroupChanged += OnThemeChanged;
+        ThemeManager.ThemeGroupChanged.AddListener(this, OnThemeChanged);
     }
 
     private void FindModals(MainMenu menu)
@@ -293,7 +297,7 @@ internal sealed class TitleMenu : MonoBehaviour
     {
         using var timing = new UiTiming("title layout restore");
         if (captureLateRows) _layout?.RefreshRows(); // Capture buttons injected since the last update.
-        ThemeManager.ThemeGroupChanged -= OnThemeChanged;
+        ThemeManager.ThemeGroupChanged.RemoveListener(this);
         var events = EventSystem.current;
         if (events != null && (_snapshot?.Owns(events.currentSelectedGameObject) == true ||
             OwnsFocus(events.currentSelectedGameObject)))
@@ -318,7 +322,7 @@ internal sealed class TitleMenu : MonoBehaviour
 
     private void OnDestroy()
     {
-        ThemeManager.ThemeGroupChanged -= OnThemeChanged;
+        ThemeManager.ThemeGroupChanged.RemoveListener(this);
         _snapshot?.ReleaseAssets();
     }
 

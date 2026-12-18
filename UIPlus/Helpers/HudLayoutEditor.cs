@@ -41,7 +41,7 @@ internal static class HudLayoutEditor
     private static Rect _window = new(16f, 80f, 330f, 600f);
     private static Vector2 _listScroll;
     private static readonly HudStyle[] StyleChoices =
-        { HudStyle.Native, HudStyle.Arcade, HudStyle.Wingman, HudStyle.Dashboard, HudStyle.Thunder, HudStyle.Analog };
+        { HudStyle.Native, HudStyle.Arcade, HudStyle.Wingman, HudStyle.Dashboard, HudStyle.Thunder, HudStyle.Analog, HudStyle.Tactical };
     private static ConfigFile _config;
     private static object _manager;
     private static PropertyInfo _managerWindow;
@@ -59,7 +59,7 @@ internal static class HudLayoutEditor
         "SPEED", "ALTITUDE", "WEAPON LIST", "STATUS TAGS", "GAUGE TRAY", "CAUTION / MISSILE", "PULL UP / STALL", "RWR",
         "SUBTITLE", "MISSION UPDATE", "THROTTLE / FUEL", "INSTRUMENT STRIP",
         "FACTION / ESCALATION", "DATA BLOCK", "WEAPON RING", "TARGETING SCREEN", "KILL FEED", "RWR ALERTS", "FUEL TAPE", "THROTTLE TAPE", "WEAPON WHEEL", "MISSILE ARCS",
-        "ENGINE", "AIRSPEED", "ATTITUDE", "ALTIMETER", "VERTICAL SPEED", "HEADING", "G METER", "AOA GAUGE", "STORES PLATE" };
+        "ENGINE", "AIRSPEED", "ATTITUDE", "ALTIMETER", "VERTICAL SPEED", "HEADING", "G METER", "AOA GAUGE", "STORES PLATE", "TACTICAL KILLS / SCORE", "TACTICAL OBJECTIVES", "TACTICAL EVENT BANNER", "TACTICAL TARGET CARD" };
     private static Vector2 _dragStart;
     private static TargetingScreenRect _startFrame;
     private static bool _dragging, _resizing;
@@ -91,6 +91,7 @@ internal static class HudLayoutEditor
 
     private static void Open(ConfigFile config)
     {
+        HudBootAnimation.Cancel();
         // Opened from Configuration Manager: hide its window (and its hotkey) while editing, and
         // bring it back afterwards. Opened from the settings tab: there is no window to hide.
         _manager = null;

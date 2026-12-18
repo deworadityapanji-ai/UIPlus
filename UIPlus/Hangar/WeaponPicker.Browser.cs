@@ -103,7 +103,7 @@ internal sealed partial class WeaponPicker
     private TMP_Text DetailLabel(float size, Color color)
     {
         var label = HangarUi.Label("", _detailContent, _font, size * _scale, color);
-        label.enableWordWrapping = true;
+        label.textWrappingMode = TMPro.TextWrappingModes.Normal;
         label.alignment = TextAlignmentOptions.TopLeft;
         label.overflowMode = TextOverflowModes.Overflow;
         return label;

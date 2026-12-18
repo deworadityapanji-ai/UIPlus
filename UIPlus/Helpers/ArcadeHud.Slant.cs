@@ -23,12 +23,12 @@ internal static partial class ArcadeHud
     {
         _builtSlant = WingmanSlant != null && WingmanSlant.Value;
         if (!_builtSlant) return;
-        foreach (RectTransform group in new[] { _speed, _alt })
+        foreach (RectTransform group in new[] { _speed, _alt, _tacticalCounters, _tacticalObjectiveBlock, _tacticalBannerRect, TacticalExtraRect(HudElementPositions.TacticalTarget) })
             if (group != null)
                 foreach (TMP_Text text in group.GetComponentsInChildren<TMP_Text>(true))
                     text.fontStyle |= FontStyles.Italic;
         // Both are anchored and pivoted at their bottom-right corner, so this turns them about it.
-        foreach (RectTransform group in new[] { _list, _bars })
+        foreach (RectTransform group in new[] { _list, _bars, _tacticalCounters })
             if (group != null) group.localRotation = Quaternion.Euler(0f, 0f, -LeanDegrees);
     }
 }

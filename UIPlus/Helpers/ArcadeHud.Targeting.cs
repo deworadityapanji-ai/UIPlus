@@ -52,7 +52,7 @@ internal static partial class ArcadeHud
         for (int i = before; i < _tgtPanel.childCount; i++) _tgtBrackets.Add(_tgtPanel.GetChild(i).gameObject);
         _tgtHeader = Text("Header", _tgtPanel, 13, TextAlignmentOptions.Left);
         _tgtHeader.characterSpacing = 2f;
-        _tgtHeader.enableWordWrapping = false;
+        _tgtHeader.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
         // Editor preview of the feed area.
         var preview = new GameObject("Preview", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
         preview.transform.SetParent(_tgtPanel, false);
@@ -118,7 +118,7 @@ internal static partial class ArcadeHud
             bool left = _wingman;
             _tgtPanel.anchorMin = _tgtPanel.anchorMax = new Vector2(left ? 0f : 1f, 1f);
             _tgtPanel.pivot = Vector2.zero;
-            _tgtPanel.anchoredPosition = new Vector2(left ? 40f : -30f - w, -40f - h) + offset;
+            _tgtPanel.anchoredPosition = new Vector2(left ? 40f : -30f - w, (_tactical ? -230f : -40f) - h) + offset;
         }
         _tgtPanel.sizeDelta = new Vector2(w, h);
         float leanDegrees = _wingman ? MapLeanDegrees : 0f;
@@ -160,7 +160,7 @@ internal static partial class ArcadeHud
         var list = aircraft.weaponManager != null ? aircraft.weaponManager.GetTargetList() : null;
         Unit target = list != null && list.Count > 0 ? list[0] as Unit : null;
         if (target == null) return "TGT";
-        string range = UnitConverter.DistanceReading(Vector3.Distance(target.transform.position, aircraft.transform.position));
+        string range = KnownTarget.TryDistance(aircraft, target, out float metres) ? UnitConverter.DistanceReading(metres) : "---";
         return $"TGT  ·  {(target.unitName ?? "").ToUpperInvariant()}  ·  {range}";
     }
 

@@ -42,19 +42,21 @@ internal static partial class ArcadeHud
     internal static void AddKill(PersistentID killer, PersistentID killed, KillType killedType)
     {
         KillFeedEvent kind = killedType == KillType.Missile ? KillFeedEvent.Intercept : KillFeedEvent.Kill;
-        if (!UseCustomFeed || !ShowFeedEvent(kind, mine: true)) return;
+        bool show = UseCustomFeed && ShowFeedEvent(kind, mine: true);
+        GameManager.GetLocalAircraft(out Aircraft me);
+        if (!show && (me == null || killer != me.persistentID)) return;
         UnitRegistry.TryGetPersistentUnit(killed, out PersistentUnit victim);
-        if (victim == null) return;
+        AddTacticalKill(killer, killed, killedType, victim, me);
+        if (!show || victim == null) return;
         UnitRegistry.TryGetPersistentUnit(killer, out PersistentUnit attacker);
         // A munition without an attributed killer has no intercept verb in the stock feed.
         if (kind == KillFeedEvent.Intercept && (attacker == null || attacker == victim)) return;
 
-        GameManager.GetLocalAircraft(out Aircraft me);
         bool mine = me != null && (killer == me.persistentID || killed == me.persistentID ||
             kind == KillFeedEvent.Intercept && (IsLocalMunition(victim, me.persistentID, checkTarget: true) ||
                 IsLocalMunition(attacker, me.persistentID, checkTarget: false)));
         if (!ShowFeedEvent(kind, mine)) return;
-        string arrow = "<alpha=#99><noparse>>></noparse><alpha=#FF>";
+        const string arrow = "<alpha=#99><noparse>>></noparse><alpha=#FF>";
         string text = kind == KillFeedEvent.Intercept
             ? $"{FeedName(attacker)}  <alpha=#AA>intercepted<alpha=#FF>  {FeedName(victim)}"
             : attacker == null || attacker == victim ? $"{arrow}  {FeedName(victim)}" : $"{FeedName(attacker)}  {arrow}  {FeedName(victim)}";
@@ -99,7 +101,7 @@ internal static partial class ArcadeHud
         _builtFeedSkin = ElementLooks.SkinOf(KillFeedItem);
         int align = _builtFeedSkin > 0 ? _builtFeedSkin - 1 : _thunder ? 0 : 2;   // 0 left, 1 centre, 2 right
         _feedRight = align == 2;
-        float y = _thunder ? -470f : _minimal ? -30f : -300f;   // Arcade / Wingman: below the top-right elements
+        float y = _tactical ? -28f : _thunder ? -470f : _minimal ? -30f : -300f;   // Arcade / Wingman: below the top-right elements
         KillFeedBase = new Vector2(align == 0 ? 30f : align == 2 ? -30f : 0f, y);
         Vector2 corner = new(align * 0.5f, 1f);
         TextAlignmentOptions textAlign = align == 0 ? TextAlignmentOptions.Left : align == 1 ? TextAlignmentOptions.Center : TextAlignmentOptions.Right;
@@ -114,7 +116,7 @@ internal static partial class ArcadeHud
             row.Band.raycastTarget = false;
             row.Text = Text("Text", row.Rect, 15, textAlign);
             if (font != null) { row.Text.font = font; row.Text.fontSharedMaterial = font.material; }
-            row.Text.enableWordWrapping = false;
+            row.Text.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
             row.Text.rectTransform.anchorMin = Vector2.zero;
             row.Text.rectTransform.anchorMax = Vector2.one;
             row.Text.rectTransform.offsetMin = new Vector2(8f, 0f);
@@ -153,7 +155,7 @@ internal static partial class ArcadeHud
             // Band sized to the text: dark for others' kills, a HUD-coloured tint for your own.
             float width = row.Text.GetPreferredValues(e.Text).x + 16f;
             row.Rect.sizeDelta = new Vector2(Mathf.Min(width, 460f), FeedRowHeight - 3f);
-            row.Band.color = e.Mine ? new Color(Green.r, Green.g, Green.b, 0.22f * alpha) : new Color(0f, 0f, 0f, 0.42f * alpha);
+            row.Band.color = _tactical ? new Color(TacticalPanel.r, TacticalPanel.g, TacticalPanel.b, 0.72f * alpha) : e.Mine ? new Color(Green.r, Green.g, Green.b, 0.22f * alpha) : new Color(0f, 0f, 0f, 0.42f * alpha);
         }
     }
 }

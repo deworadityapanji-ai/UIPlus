@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System;
+using BepInEx.Configuration;
 using System.Reflection;
 using HarmonyLib;
 using NuclearOption.Chat;
@@ -7,6 +9,7 @@ using NuclearOption.UIStyleSystem;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using Object = UnityEngine.Object;
 
 namespace UIPlus.Helpers;
 
@@ -19,6 +22,59 @@ namespace UIPlus.Helpers;
 // The native log always receives every message; in Arcade it is only hidden until chat is opened.
 internal static class ArcadeMessages
 {
+    internal enum ChatNameColours { FriendEnemy, Game }
+    internal static ConfigEntry<ChatNameColours> ChatNames;
+
+    internal static Color RelationColour(MissionSpeaker.Relation relation)
+    {
+        ColorTheme theme = ThemeManager.Active != null ? ThemeManager.Active.ColorTheme : null;
+        if (theme == null) return Color.white;
+        return relation == MissionSpeaker.Relation.Friendly ? theme.ChatFriendly
+            : relation == MissionSpeaker.Relation.Enemy ? theme.ChatHostile : theme.ChatNeutral;
+    }
+
+    private static MissionSpeaker.Relation Relation(FactionHQ faction)
+    {
+        if (faction == null || !GameManager.GetLocalHQ(out FactionHQ local) || local == null)
+            return MissionSpeaker.Relation.Neutral;
+        return faction == local ? MissionSpeaker.Relation.Friendly : MissionSpeaker.Relation.Enemy;
+    }
+
+    internal static Color FactionColour(FactionHQ faction) => RelationColour(Relation(faction));
+
+    private static MissionSpeaker.Relation? FactionTag(string name)
+    {
+        foreach (FactionHQ hq in FactionRegistry.GetAllHQs())
+            if (hq != null && hq.faction != null
+                && (string.Equals(hq.faction.factionName?.Trim(), name, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(hq.faction.factionTag?.Trim(), name, StringComparison.OrdinalIgnoreCase)))
+                return Relation(hq);
+        return null;
+    }
+
+    private static Dictionary<string, FactionHQ> NameLookup()
+    {
+        var names = new Dictionary<string, FactionHQ>(StringComparer.OrdinalIgnoreCase);
+        void Add(string name, FactionHQ hq)
+        {
+            if (!string.IsNullOrWhiteSpace(name) && !names.ContainsKey(name.Trim())) names.Add(name.Trim(), hq);
+        }
+        foreach (Player player in UnitRegistry.playerLookup.Values)
+            if (player != null)
+            {
+                string name = player.GetDisplayName(PlayerNameContext.ChatOrLeaderboard);
+                Add(name, player.HQ);
+                Add(name.ProfanityFilter(), player.HQ);
+            }
+        foreach (Unit unit in UnitRegistry.allUnits)
+            if (unit != null)
+            {
+                Add(unit.unitName, unit.NetworkHQ);
+                Add(unit.UniqueName, unit.NetworkHQ);
+            }
+        return names;
+    }
+
     private enum Kind { Other, Chat, Server, Mission, Update }
 
     private static Kind _source;
@@ -60,11 +116,25 @@ internal static class ArcadeMessages
                 ArcadeHud.QueueSubtitle("SERVER", new Color(0.55f, 0.8f, 1f), message, false);
                 break;
             case Kind.Mission:
+                Dictionary<string, FactionHQ> names = null;
                 foreach (string line in message.Split('\n'))
                     if (line.Trim().Length > 0)
                     {
                         MissionSpeaker.TrySplit(line, out string speaker, out string body);
-                        ArcadeHud.QueueSubtitle(speaker, Color.white, body, true);
+                        Color colour = Color.white;
+                        var tagged = MissionSpeaker.TaggedRelation(MissionSpeaker.Affiliation(speaker), FactionTag);
+                        if (tagged.HasValue) colour = RelationColour(tagged.Value);
+                        else if (speaker.Length > 0 && !MissionSpeaker.HasColour(speaker))
+                        {
+                            names ??= NameLookup();
+                            if (names.TryGetValue(MissionSpeaker.PlainName(speaker), out FactionHQ hq))
+                                colour = FactionColour(hq);
+                            else if (_sourceArgs != null && _sourceArgs.Length > 2
+                                && _sourceArgs[2] is FactionHQ filter && filter != null
+                                && GameManager.GetLocalHQ(out FactionHQ local) && local == filter)
+                                colour = RelationColour(MissionSpeaker.Relation.Friendly);
+                        }
+                        ArcadeHud.QueueSubtitle(MissionSpeaker.DisplayName(speaker, tagged.HasValue), colour, body, true);
                     }
                 break;
             case Kind.Update:
@@ -193,7 +263,7 @@ internal static partial class ArcadeHud
         }
         _speaker.rectTransform.sizeDelta = new Vector2(0f, 26f);
         _speaker.rectTransform.anchoredPosition = Vector2.zero;
-        _line.enableWordWrapping = true;
+        _line.textWrappingMode = TMPro.TextWrappingModes.Normal;
         _line.color = Color.white;
         _line.rectTransform.sizeDelta = new Vector2(0f, 54f);
         _line.rectTransform.anchoredPosition = new Vector2(0f, -26f);
@@ -320,7 +390,7 @@ internal static partial class ArcadeHud
         _bannerHeader = Text("Header", _banner, 14, TextAlignmentOptions.Center);
         _bannerHeader.text = "MISSION UPDATE";
         _bannerHeader.characterSpacing = 8f;
-        _bannerHeader.color = ink;
+        _bannerHeader.color = _tactical ? TacticalAccent : ink;
         _bannerHeader.rectTransform.anchorMin = new Vector2(0f, 1f);
         _bannerHeader.rectTransform.anchorMax = new Vector2(1f, 1f);
         _bannerHeader.rectTransform.pivot = new Vector2(0.5f, 1f);
@@ -328,8 +398,8 @@ internal static partial class ArcadeHud
         _bannerHeader.rectTransform.anchoredPosition = new Vector2(0f, -4f);
         _bannerBody = Text("Body", _banner, 19, TextAlignmentOptions.Center);
         if (font != null) { _bannerBody.font = font; _bannerBody.fontSharedMaterial = font.material; }
-        _bannerBody.color = ink;
-        _bannerBody.enableWordWrapping = true;
+        _bannerBody.color = _tactical ? Color.white : ink;
+        _bannerBody.textWrappingMode = TMPro.TextWrappingModes.Normal;
         _bannerBody.rectTransform.anchorMin = new Vector2(0f, 0f);
         _bannerBody.rectTransform.anchorMax = new Vector2(1f, 1f);
         _bannerBody.rectTransform.offsetMin = new Vector2(16f, 8f);
@@ -393,7 +463,7 @@ internal static partial class ArcadeHud
     // Size to the text: wide enough for short alerts on one line, wrapping long ones.
     private static void ShowBannerText(string text)
     {
-        _bannerBody.text = text;
+        _bannerBody.text = _tactical ? "<color=#FFC71F>>  </color>" + text + "<color=#FFC71F>  <</color>" : text;
         float width = Mathf.Clamp(_bannerBody.GetPreferredValues(text).x + 40f, 360f, 900f);
         float height = _bannerBody.GetPreferredValues(text, width - 32f, 0f).y + 38f;
         _banner.sizeDelta = new Vector2(width, Mathf.Max(64f, height));
@@ -405,7 +475,7 @@ internal static partial class ArcadeHud
         float now = Time.unscaledTime;
         // Wingman's cut-out panel is solid; the others are a see-through panel with dark text.
         if (_bannerBack != null)
-            _bannerBack.color = new Color(Green.r, Green.g, Green.b, _bannerLook == BannerLook.Cutout ? 1f : 0.62f);
+            _bannerBack.color = _tactical ? TacticalPanel : new Color(Green.r, Green.g, Green.b, _bannerLook == BannerLook.Cutout ? 1f : 0.62f);
         if (HudLayoutEditor.IsOpen)
         {
             if (!_bannerPreview) ShowBannerText("Mission update preview");

@@ -1,0 +1,15 @@
+// Tactical style status chips and native gauges on the Darkreach: gear lowered in flight, cockpit and chase shots.
+{
+  "mission": "tac_Darkreach.mission.json",
+  "mods": "clean",
+  "plugins": ["../../UIPlus/bin/Release/netstandard2.1", "../../../NO-ChaseCamPlus/ChaseCamPlus/bin/Release/net472"],
+  "timeout": 150,
+  "config": { "UIPlus": { "HUD Layout": { "HudStyle": "Tactical" } } },
+  "steps": [
+    { "wait": { "path": "own.alive", "eq": true }, "timeout": 30, "hold": 8 },
+    { "act": { "gear": "down" } },
+    { "wait": { "path": "own.alive", "eq": true }, "timeout": 10, "hold": 5 },
+    { "screenshot": { "name": "status" } },
+    { "check": { "path": "own.alive", "eq": true }, "label": "still flying" },
+  ],
+}

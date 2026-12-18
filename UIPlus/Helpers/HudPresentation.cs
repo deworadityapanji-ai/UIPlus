@@ -166,7 +166,7 @@ internal static class HudPresentation
         Poses.Add(new Pose(node));
     }
 
-    private static bool Allowed(CameraStateManager cam) => HudViewPolicy.HoldsCustomLayout(
+    private static bool Allowed(CameraStateManager cam) => !LegacyHudMode.Physical && HudViewPolicy.HoldsCustomLayout(
         Plugin.IsActive, HudElementPositions.Style != null && HudElementPositions.Style.Value != HudStyle.Native,
         HudViews.Showing(cam), DynamicMap.mapMaximized, HudHide.Hidden);
 

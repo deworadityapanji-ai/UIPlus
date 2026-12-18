@@ -11,6 +11,7 @@ internal static partial class ArcadeHud
 {
     private static readonly Vector2 CalloutBase = new(0f, 150f);
     private const float CalloutSeconds = 1.6f;
+    private const string DestroyedCallout = "DESTROYED";
     private static RectTransform _callout;
     private static CanvasGroup _calloutGroup;
     private static TextMeshProUGUI _calloutTitle, _calloutName;
@@ -47,6 +48,7 @@ internal static partial class ArcadeHud
     internal static void ShowCallout(string title, string name, bool alert)
     {
         if (_callout == null || _root == null || !_root.activeInHierarchy) return;
+        if (TacticalBannerEnabled && IsDestroyedCallout(title)) return;
         _calloutTitle.text = title;
         _calloutName.text = string.IsNullOrEmpty(name) ? "" : name.ToUpperInvariant();
         _calloutAlert = alert;
@@ -56,6 +58,12 @@ internal static partial class ArcadeHud
     private static void UpdateCallout()
     {
         if (_callout == null) return;
+        if (TacticalBannerEnabled && IsDestroyedCallout(_calloutTitle.text))
+        {
+            _calloutShown = -100f;
+            _calloutGroup.alpha = 0f;
+            return;
+        }
         ColorTheme theme = ThemeManager.Active != null ? ThemeManager.Active.ColorTheme : null;
         Color colour = _calloutAlert ? (theme != null ? theme.Alert : new Color(1f, 0.25f, 0.2f)) : Green;
         _calloutTitle.color = _calloutName.color = _calloutTop.color = _calloutBottom.color = colour;
@@ -66,4 +74,7 @@ internal static partial class ArcadeHud
         float pop = 1f + 0.15f * Mathf.Clamp01(1f - age / 0.12f);
         _callout.localScale = new Vector3(pop, pop, 1f);
     }
+
+    private static bool IsDestroyedCallout(string title) =>
+        string.Equals(title, DestroyedCallout, System.StringComparison.OrdinalIgnoreCase);
 }

@@ -27,3 +27,5 @@ CLAUDE.md
 
 # Decompiled game code or other mods' files are never published
 .reference/
+
+.internal/

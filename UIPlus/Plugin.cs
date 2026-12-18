@@ -5,6 +5,7 @@ using HarmonyLib;
 using UIPlus.Hangar;
 using UIPlus.Helpers;
 using UIPlus.Menu;
+using UIPlus.Patches;
 
 namespace UIPlus;
 
@@ -100,6 +101,7 @@ public class Plugin : BaseUnityPlugin
         HudViews.Bind(Config);
         HudLayoutEditor.Bind(Config, SectionChaseHud);
         HudElementPositions.Bind(Config);
+        HudBootAnimation.Bind(Config);
         MenuSettings.Bind(Config);
         HangarList.Bind(Config);
         MinimapZoom.Bind(Config);
@@ -108,6 +110,9 @@ public class Plugin : BaseUnityPlugin
         var harmony = new Harmony(MyPluginInfo.PLUGIN_GUID);
         _harmony = harmony;
         harmony.PatchAll();
+        HudHide.Initialize();
+        PauseHudPatches.Install(harmony);
+        LegacyHudMode.Initialize();
         HudElements.Initialize();
         _hudUpdater = gameObject.AddComponent<ChaseHudUpdater>();
         Logger.LogInfo($"Plugin {MyPluginInfo.PLUGIN_GUID} is loaded!");
@@ -150,8 +155,12 @@ public class Plugin : BaseUnityPlugin
         RwrCompat.InstallPresentationHooks(_harmony);
     }
 
+    public static object AgenticState() => new { bootAnimation = HudBootAnimation.AgenticState() };
+
     private void Update()
     {
+        HudBootAnimation.RestoreFrame();
+        LegacyHudMode.Tick();
         PresetStore.FlushPending();
         HudLayoutEditor.Update();
         HudHide.Poll();
@@ -163,6 +172,8 @@ public class Plugin : BaseUnityPlugin
 
     private void OnDestroy()
     {
+        HudBootAnimation.Dispose();
+        LegacyHudMode.Dispose();
         HudLayoutEditor.Close(false);
         ArcadeCamBridge.Disconnect();
         HudHide.Reset();

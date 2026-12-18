@@ -5,6 +5,134 @@ using UIPlus.Menu;
 
 int checks = 0, failures = 0;
 
+HudStyle[] tacticalPartStyles = { HudStyle.Arcade, HudStyle.Wingman, HudStyle.Dashboard, HudStyle.Thunder, HudStyle.Analog };
+int[] tacticalExtras = { HudElementPositions.TacticalCounters, HudElementPositions.TacticalObjectives,
+    HudElementPositions.TacticalEvent, HudElementPositions.TacticalTarget };
+foreach (HudStyle style in System.Enum.GetValues<HudStyle>())
+{
+    bool hasParts = System.Array.IndexOf(tacticalPartStyles, style) >= 0;
+    bool hasBlocks = style is HudStyle.Arcade or HudStyle.Wingman;
+    Expect(ElementLooks.Skins(style, HudElementPositions.Compass)?[ElementLooks.TacticalCompassSkin] == "Tactical",
+        hasParts, $"{style} Tactical compass registration");
+    var mapSkins = ElementLooks.Skins(style, HudElementPositions.Map);
+    Expect(System.Array.IndexOf(mapSkins!, "Tactical brackets") == ElementLooks.TacticalMapSkin,
+        hasParts, $"{style} Tactical map registration");
+    foreach (int id in new[] { HudElementPositions.WeaponList, HudElementPositions.SpeedBlock, HudElementPositions.AltBlock })
+    {
+        Expect(System.Array.IndexOf(ElementLooks.Skins(style, id)!, "Tactical") == ElementLooks.TacticalBlockSkin,
+            hasBlocks, $"{style} Tactical skin registration for {id}");
+        Expect(ElementLooks.DefaultFor(style, id).Skin == 0, true, $"{style} keeps its default skin for {id}");
+    }
+    foreach (int id in tacticalExtras)
+    {
+        Expect(ElementLooks.IsExtra(style, id), hasParts, $"{style} Tactical extra registration for {id}");
+        var extra = ElementLooks.DefaultFor(style, id);
+        Expect(extra.Hidden, hasParts, $"{style} Tactical extra visibility for {id}");
+        Near(extra.Scale, 1f, $"{style} Tactical extra scale for {id}");
+    }
+}
+
+var positiveAoa = AoaReadout.Read(-20f, 20f, 30f, 10f, 15f)!.Value;
+Near(positiveAoa.Degrees, 45f, "Downward cockpit-local velocity gives positive AoA");
+Expect(positiveAoa.Stalling, true, "AoA above the configured horn threshold stalls");
+var negativeAoa = AoaReadout.Read(20f, 20f, 30f, 10f, 15f)!.Value;
+Near(negativeAoa.Degrees, -45f, "Upward cockpit-local velocity gives negative AoA");
+Expect(negativeAoa.Stalling, false, "Negative AoA stays below the horn threshold");
+Expect(AoaReadout.Read(-20f, 20f, 10f, 10f, 15f).HasValue, false, "AoA is hidden at the minimum speed");
+Expect(AoaReadout.Read(-20f, 20f, 9f, 10f, 15f).HasValue, false, "AoA is hidden below the minimum speed");
+Expect(AoaReadout.Read(-20f, 20f, 30f, 10f, positiveAoa.Degrees)!.Value.Stalling, false,
+    "Stall requires strictly exceeding the configured angle");
+Near(AoaReadout.GradientPosition(-5f, 20f), 0f, "Negative AoA uses the clear end of the stock gradient");
+Near(AoaReadout.GradientPosition(15f, 20f), 0.75f, "Configured gradient maximum determines the warning position");
+Near(AoaReadout.GradientPosition(25f, 20f), 1f, "AoA above the gradient maximum uses the alert end");
+Near(AoaReadout.GradientPosition(7.5f, 0f), 0.5f, "An unset gradient maximum uses the common stock maximum");
+Expect(AoaReadout.Format(12.25f) == 12.25f.ToString("F1") + "\u00b0", true, "AoA uses one decimal and the degree sign");
+
+Expect(GearTagRule.Read(GearTagPosition.Retracted, 150f, 140f, 0f, 1f) == (GearTag.Hidden, false),
+    true, "Retracted gear hides both tags even with brake input");
+Expect(GearTagRule.Read(GearTagPosition.Moving, 150f, 140f, 0f, 1f) == (GearTag.InTransit, false),
+    true, "Moving gear reports transit and suppresses BRAKE");
+Expect(GearTagRule.Read(GearTagPosition.Other, 0f, 140f, 0f, 1f) == (GearTag.Down, false),
+    true, "Other gear states show GEAR without BRAKE");
+Expect(GearTagRule.Read(GearTagPosition.Extended, 140f, 140f, 0f, 0f) == (GearTag.Down, false),
+    true, "Gear down at the limit stays normal");
+Expect(GearTagRule.Read(GearTagPosition.Extended, 141f, 140f, 0f, 0.021f) == (GearTag.Overspeed, true),
+    true, "Gear overspeed and brake input can show together");
+Expect(GearTagRule.Read(GearTagPosition.Extended, 0.9f, 140f, 0.09f, 0f) == (GearTag.Down, true),
+    true, "Slow idle with gear down shows BRAKE");
+Expect(GearTagRule.Read(GearTagPosition.Extended, 1f, 140f, 0.09f, 0.02f) == (GearTag.Down, false),
+    true, "BRAKE uses strict speed and input thresholds");
+Expect(GearTagRule.Read(GearTagPosition.Extended, 0.9f, 140f, 0.1f, 0f) == (GearTag.Down, false),
+    true, "BRAKE uses a strict idle throttle threshold");
+
+Near(HudBootMath.ClockwiseAngle(-1, 0), 0, "Boot order begins on the left, matching vanilla offset");
+Near(HudBootMath.ClockwiseAngle(0, 1), MathF.PI / 2, "Boot order proceeds clockwise through top");
+Near(HudBootMath.ClockwiseAngle(1, 0), MathF.PI, "Boot order reaches right");
+Near(HudBootMath.ClockwiseAngle(0, -1), MathF.PI * 1.5f, "Boot order ends through bottom");
+Near(HudBootMath.Duration(5), 3.8f, "Boot duration includes instruments and hold");
+Near(HudBootMath.Duration(0), 2.8f, "Empty boot has finite duration");
+Near(HudBootMath.Speed(HudBootMode.Quick), 2, "Quick halves elapsed duration");
+Near(HudBootMath.Ease(-1), 0, "Boot easing clamps below zero");
+Near(HudBootMath.Ease(2), 1, "Boot easing clamps above one");
+foreach (var point in new[] { (0f, HudBootStage.Delay), (0.51f, HudBootStage.Ladder),
+    (1.11f, HudBootStage.Tape), (1.71f, HudBootStage.Index), (2.11f, HudBootStage.Screen),
+    (2.56f, HudBootStage.Instruments), (3.56f, HudBootStage.Hold), (3.81f, HudBootStage.Complete) })
+    Expect(HudBootMath.Stage(point.Item1, 5, out _, out _) == point.Item2, true, "Boot stage follows vanilla order");
+var bootStage = HudBootMath.Stage(2.85f, 5, out float bootProgress, out int bootInstrument);
+Expect(bootStage == HudBootStage.Instruments && bootInstrument == 1, true, "Boot advances instrument every 0.2 seconds");
+Near(bootProgress, 0.5f, "Boot instrument fractional progress");
+Near(HudBootMath.Reveal(bootStage, bootProgress, bootInstrument, HudBootStage.Instruments, 0), 1, "Boot completed instrument stays visible");
+Near(HudBootMath.Reveal(bootStage, bootProgress, bootInstrument, HudBootStage.Instruments, 2), 0, "Boot future instrument stays hidden");
+Near(HudBootMath.Reveal(HudBootStage.Tape, 0.5f, -1, HudBootStage.Ladder, 0), 1, "Boot ladder stays unfolded during tape");
+Expect(HudBootMath.Stage(3.5f, 0, out _, out _) == HudBootStage.Complete, true, "Boot skips zero instrument stage");
+for (int count = 0; count <= 50; count++)
+{
+    float duration = HudBootMath.Duration(count);
+    Expect(HudBootMath.Stage(duration + 0.0001f, count, out _, out _) == HudBootStage.Complete, true, "Boot finishes after computed duration for every group count");
+    Expect(HudBootMath.Stage(duration - 0.01f, count, out _, out _) == HudBootStage.Hold, true, "Boot holds the completed HUD before hiding the bar");
+    Near(HudBootMath.Reveal(HudBootStage.Complete, 1, count, HudBootStage.Instruments, count), 1, "Boot completion reveals every instrument");
+}
+
+Near(TacticalLayout.FirstTick(359.8f), 295, "Tactical tape starts on a five-degree boundary");
+Near(TacticalLayout.TickX(360, 359.75f), 281.25f, "Tactical north tick moves continuously into the notch");
+Near(TacticalLayout.TickX(365, 359.8f) - TacticalLayout.TickX(360, 359.8f), 25, "Tactical minor ticks have even spacing");
+Near(TacticalLayout.TickX(0, 0.25f), 278.75f, "Tactical north tick moves continuously out of the notch");
+Expect(TacticalLayout.TickLabel(360) == "N" && TacticalLayout.TickLabel(-45) == "NW", true, "Tactical cardinal labels wrap");
+Expect(TacticalLayout.TickLabel(15) == "015" && TacticalLayout.TickLabel(20) == "", true, "Tactical labels appear on major ticks");
+Expect(TacticalLayout.ShowObjective(true, false, true), true, "Tactical shows a visible own-faction map objective");
+Expect(TacticalLayout.ShowObjective(false, false, true), false, "Tactical hides objectives without positions");
+Expect(TacticalLayout.ShowObjective(true, true, true), false, "Tactical hides hidden objectives");
+Expect(TacticalLayout.ShowObjective(true, false, false), false, "Tactical hides other factions' objectives");
+Expect(TacticalLayout.ObjectivePercent(0.567f) == "57%", true, "Tactical objective percentage rounds to a whole percent");
+Expect(TacticalLayout.ObjectivePercent(1.2f) == "100%" && TacticalLayout.ObjectivePercent(float.NaN) == "0%", true, "Tactical objective percentage bounds invalid progress");
+
+var banner = new TacticalBanner();
+Expect(banner.Sample(0f, out _, out _), false, "Tactical banner starts empty");
+banner.Replace("Target destroyed", "Tank", 1f);
+banner.Points = 4f;
+Expect(banner.Sample(1.08f, out float bannerAlpha, out float bannerSlide), true, "Tactical banner animates in");
+Near(bannerAlpha, 0.5f, "Tactical banner fades in");
+Near(bannerSlide, 6f, "Tactical banner slides in");
+banner.Replace("Objective complete", "Hold the airfield", 2f);
+Expect(banner.Title == "Objective complete" && banner.Detail == "Hold the airfield" && !banner.Points.HasValue, true,
+    "Tactical banner replaces a rapid event and drops its points");
+Expect(banner.Sample(4.36f, out bannerAlpha, out _), true, "Tactical replacement starts its own lifetime");
+Near(bannerAlpha, 0.5f, "Tactical banner fades out");
+Expect(banner.Sample(4.5f, out _, out _), false, "Tactical banner expires after 2.5 seconds");
+banner.Clear();
+Expect(banner.Sample(2f, out _, out _), false, "Tactical banner clears with the HUD");
+
+var pulse = new TacticalPulse();
+pulse.Observe(2f, 0f);
+Near(pulse.Strength(0f), 0f, "Tactical first reading does not pulse");
+pulse.Observe(1f, 1f);
+Near(pulse.Strength(1.15f), 0.5f, "Tactical change pulse decays");
+pulse.Observe(1f, 1.4f);
+Near(pulse.Strength(1.4f), 0f, "Tactical unchanged readings never restart a pulse");
+
+foreach (var sample in new[] { (0f, 0), (360f, 0), (-1f, 359), (359.8f, 0), (721f, 1), (-721f, 359), (90f, 90) })
+    Near(TacticalLayout.Heading(sample.Item1), sample.Item2, "Tactical heading wraps at north");
+
 void Fail(string description)
 {
     failures++;
@@ -43,6 +171,11 @@ foreach (bool active in new[] { false, true })
                     Expect(HudViewPolicy.HoldsCustomLayout(active, custom, shown, maximized, hidden),
                         active && custom && shown && !maximized && !hidden,
                         $"Custom layout render guard active={active}, custom={custom}, view={shown}, map={maximized}, hidden={hidden}");
+Expect(HudViewPolicy.HideLegacyCanvases(true, false, false, true), true, "The HUD toggle hides owned legacy canvases");
+Expect(HudViewPolicy.HideLegacyCanvases(true, true, false, true), false, "The HUD toggle respects the stock HUD view");
+Expect(HudViewPolicy.HideLegacyCanvases(false, true, true, true), true, "HIDE UI hides owned legacy canvases even in the stock HUD view");
+Expect(HudViewPolicy.HideLegacyCanvases(false, false, true, false), false, "HIDE UI leaves unowned canvases to the game");
+Expect(HudViewPolicy.HideLegacyCanvases(false, false, false, true), false, "Showing both UI and HUD restores the owned canvases");
 void Speaker(string line, string speaker, string body)
 {
     UIPlus.Helpers.MissionSpeaker.TrySplit(line, out string s, out string b);
@@ -59,6 +192,30 @@ Speaker("This is a very long sentence before a colon: text", "", "This is a very
 Speaker("Overlord:", "", "Overlord:");
 Speaker("[] nothing", "", "[] nothing");
 Speaker("Plain line", "", "Plain line");
+Speaker("<link=\"faction:BDF\">Overlord</link>: Bandits inbound", "<link=\"faction:BDF\">Overlord</link>", "Bandits inbound");
+Speaker("[<link=\"enemy\"><color=red>Overlord</color></link>] Attack", "<link=\"enemy\"><color=red>Overlord</color></link>", "Attack");
+Speaker("<color=#123456><link=\"friendly\">[HQ]</link></color> Hold", "<color=#123456><link=\"friendly\">HQ</link></color>", "Hold");
+Speaker("HQ: Read <link=\"enemy\">this</link>", "HQ", "Read <link=\"enemy\">this</link>");
+Speaker("<color=red>HQ</color>: <color=blue>Hold</color>", "<color=red>HQ</color>", "<color=blue>Hold</color>");
+Speaker("<link=\"faction:Unknown\">HQ</link>: Hold", "<link=\"faction:Unknown\">HQ</link>", "Hold");
+Speaker("<link=\"faction:Boscali\">Sky Eye 2</link>: Hold", "<link=\"faction:Boscali\">Sky Eye 2</link>", "Hold");
+Speaker("No speaker <link=\"enemy\">here</link>", "", "No speaker <link=\"enemy\">here</link>");
+MissionSpeaker.Relation? TestFaction(string name) => name.Equals("BDF", StringComparison.OrdinalIgnoreCase)
+    || name.Equals("Boscali", StringComparison.OrdinalIgnoreCase) ? MissionSpeaker.Relation.Friendly : null;
+foreach (string id in new[] { "friendly", "FRIENDLY", "faction: bDf ", "Faction:Boscali" })
+    Expect(MissionSpeaker.TaggedRelation(id, TestFaction) == MissionSpeaker.Relation.Friendly, true, "friendly affiliation " + id);
+Expect(MissionSpeaker.TaggedRelation("enemy", TestFaction) == MissionSpeaker.Relation.Enemy, true, "enemy affiliation");
+Expect(MissionSpeaker.TaggedRelation("neutral", TestFaction) == MissionSpeaker.Relation.Neutral, true, "neutral affiliation");
+Expect(MissionSpeaker.TaggedRelation("faction:Unknown", TestFaction) == null, true, "unknown faction permits fallback");
+Expect(MissionSpeaker.TaggedRelation("player:123", TestFaction) == null, true, "unrelated link permits fallback");
+string nestedSpeaker = "<color=red><link=\"faction:BDF\"><b>HQ</b></link></color>";
+Expect(MissionSpeaker.Affiliation(nestedSpeaker) == "faction:BDF", true, "nested colour and link affiliation");
+Expect(MissionSpeaker.HasColour(nestedSpeaker), true, "nested author colour recognised");
+Expect(MissionSpeaker.DisplayName(nestedSpeaker, true) == "<b>HQ</b>", true, "affiliation overrides author colour and strips links");
+Expect(MissionSpeaker.DisplayName(nestedSpeaker, false) == "<color=red><b>HQ</b></color>", true, "fallback retains author colour");
+Expect(MissionSpeaker.PlainName(nestedSpeaker) == "HQ", true, "automatic lookup uses plain speaker");
+Expect(MissionSpeaker.Affiliation("HQ") == "", true, "body-only link cannot supply speaker affiliation");
+Expect(MissionSpeaker.Affiliation("<link=enemy>Sky</link> Eye") == "", true, "partial speaker link supplies no affiliation");
 
 Expect(HudViewPolicy.Shows(noseView, chase: false, orbit: false, cockpit: false, hudView: true), true,
     "ArcadeCam HUD view shows the HUD independently of the chase setting");

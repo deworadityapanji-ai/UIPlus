@@ -28,7 +28,7 @@ internal static class ChaseHud
     {
         static void Prefix(ref bool ___showHUD)
         {
-            if (Plugin.FlightHud.Value && !ArcadeCamBridge.HudViewShowing)
+            if (!LegacyHudMode.Physical && Plugin.FlightHud.Value && !ArcadeCamBridge.HudViewShowing)
                 ___showHUD = true;
         }
     }
@@ -158,9 +158,9 @@ internal static class ChaseHud
             _hudViewOverrides = false;
             HudElements.RestoreHudViewVisibility();
             foreach (var saved in HudViewObjects)
-                if (saved.Key != null && saved.Key.activeSelf != saved.Value) saved.Key.SetActive(saved.Value);
+                if (saved.Key != null && saved.Key.activeSelf != saved.Value) saved.Key.SetActive(saved.Value && !LegacyHudMode.Physical);
             foreach (var saved in HudViewBehaviours)
-                if (saved.Key != null && saved.Key.enabled != saved.Value) saved.Key.enabled = saved.Value;
+                if (saved.Key != null && saved.Key.enabled != saved.Value) saved.Key.enabled = saved.Value && !LegacyHudMode.Physical;
             HudViewObjects.Clear();
             HudViewBehaviours.Clear();
         }
@@ -200,6 +200,8 @@ internal static class ChaseHud
     /// </summary>
     internal static void EnforceHudVisibility(bool wanted)
     {
+        LegacyHudMode.Tick();
+        if (LegacyHudMode.Physical) return;
         FlightHud hud = SceneSingleton<FlightHud>.i;
         bool hudActive = hud != null && FlightHudCanvasActive(hud);
 
@@ -304,6 +306,8 @@ internal static class ChaseHud
     /// </summary>
     internal static void ApplyElementOverrides(bool inChase, bool hudView = false)
     {
+        LegacyHudMode.Tick();
+        if (LegacyHudMode.Physical) return;
         FlightHud hud = SceneSingleton<FlightHud>.i;
         if (hud == null)
             return;

@@ -8,6 +8,21 @@
 
 ---
 
+## For mission makers
+
+Give mission subtitle speakers a colour relative to each player with TMP link tags around the name:
+
+```text
+<link="faction:Boscali">Overlord</link>: Bandits inbound.
+[<link="friendly">HQ</link>] Cleared hot.
+<link="enemy">Bandit</link>: Turn back.
+<link="neutral">Tower</link>: Runway clear.
+```
+
+Faction names and tags match without regard to case. Players without UI Plus see plain text: the link tags have no visible decoration. In UI Plus subtitles, a recognised link takes priority over an author's speaker colour; otherwise `<color=...>` is kept, then matching player/unit names and faction-only delivery determine the colour. Unmatched speakers stay white. Body rich text is unchanged.
+
+Player chat names use friendly/enemy/neutral theme colours by default. **UI PLUS → Messages → Chat name colours → Game** restores the game's colours.
+
 ## HUD styles
 
 | Style | Inspired by | In short |
@@ -36,13 +51,14 @@ Open it from the **UI PLUS** tab in the game's settings (or from Configuration M
 - **Move** anything by dragging it, or select it and use the arrows. Hold **Shift** and drag to move the selected element from anywhere on screen.
 - **Resize and rotate** with the square and ↻ handles on the selected element.
 - **Show or hide** any element from the list.
-- **Skins:** many elements have alternative looks. For example, the weapon list (Arcade list or Wingman cluster), speed and altitude boxes, map backing, damage silhouette, targeting screen, RWR alerts and kill feed.
-- **Extras:** add elements from another style. For example, Arcade's fuel tapes in Wingman, Thunder's data block in Arcade, or the Wingman star on its own.
+- **Skins:** many elements have alternative looks. For example, the weapon list (Arcade list, Wingman cluster or Tactical) and speed and altitude readouts in Arcade and Wingman. In the replacement layouts, choose the Tactical compass tape or Tactical brackets for the map.
+- **Extras:** add elements from another style. For example, Arcade's fuel tapes in Wingman, Thunder's data block in Arcade, or the Wingman star on its own. The Tactical kill and score tiles, objective cards, event banner and target card start hidden in Arcade, Wingman, Dashboard, Thunder and Analog. Use ADD to show them.
 
 Every style keeps its own saved layout. **Reset** puts the style you're editing back to its defaults, and **Reset element** does the same for one element.
 
 ## Also included
 
+- **HUD boot animation:** Full (default), Quick or Off in **UI PLUS → HUD STARTUP**, with optional air starts. **Debug / Play boot animation now** replays it in flight; `UIPlus.Plugin.AgenticState()` reports its state.
 - The HUD in **chase, cockpit and orbit** views (each can be switched off).
 - **Show in HUD view** defaults to on and uses your UI Plus layout in ArcadeCam's nose camera. Requires ArcadeCam with HUD view support.
 - **Targeting camera feed** on the HUD.
@@ -173,3 +189,7 @@ scripts/install-mod.ps1
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+UI Plus HUD styles use the game's legacy HUD. Choose the Stock style to keep 0.35's 3D HUD, and disable legacy-only features (chase, orbit and HUD-view HUD, layout editing, and custom instrument attachments). While any of these features is enabled, UI Plus keeps the game in LegacyCanvas mode.
+
+Tactical HUD shows floating flight readouts, an amber heading tape, minimap objective cards, and a bracketed weapon and countermeasure display. It also shows selected-target range and closing speed, local kills and score, and brief banners for kills and faction objective completions.

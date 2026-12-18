@@ -81,6 +81,7 @@ internal static class SteadyHud
     {
         get
         {
+            if (LegacyHudMode.Physical) return false;
             CameraStateManager cam = SceneSingleton<CameraStateManager>.i;
             return HudViews.Current(cam) switch
             {

@@ -1,7 +1,9 @@
+using System;
 using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
+using UIPlus.Patches;
 
 namespace UIPlus.Helpers;
 
@@ -15,9 +17,20 @@ namespace UIPlus.Helpers;
 internal static class HudHide
 {
     internal static bool Hidden { get; private set; }
+    internal static bool GameUiHidden => _readGameUiHidden?.Invoke() == true;
 
     private static readonly FieldInfo HudCanvas = AccessTools.Field(typeof(FlightHud), "canvas");
     private static readonly Dictionary<Canvas, bool> Saved = new();
+    private static Func<bool> _readGameUiHidden;
+
+    internal static void Initialize()
+    {
+        var getter = AccessTools.PropertyGetter(typeof(GameplayUI), "UIHidden");
+        if (getter != null && getter.IsStatic && getter.ReturnType == typeof(bool))
+            _readGameUiHidden = (Func<bool>)getter.CreateDelegate(typeof(Func<bool>));
+        else
+            Plugin.Logger.LogWarning("UI Plus could not find GameplayUI.UIHidden on this game version.");
+    }
 
     // Per frame (UI Plus's Update): read the binding.
     internal static void Poll()
@@ -26,20 +39,24 @@ internal static class HudHide
         int action = Plugin.HideHudActionId;
         if (player == null || action < 0 || !player.GetButtonDown(action)) return;
         if (HudLayoutEditor.IsOpen) return;   // the editor needs the HUD
+        Toggle();
+    }
+
+    internal static void Toggle()
+    {
         Hidden = !Hidden;
-        if (!Hidden) Restore();
+        PauseHudPatches.RefreshLabel();
         Plugin.Logger.LogInfo(Hidden ? "HUD hidden (UI Plus Hide HUD)." : "HUD shown again.");
     }
 
     // Late in the frame (after the game and UI Plus turned things on): keep everything off.
     internal static void Apply(bool stockHud)
     {
-        if (stockHud)
+        if (!HudViewPolicy.HideLegacyCanvases(Hidden, stockHud, GameUiHidden, LegacyHudMode.Required))
         {
             if (Saved.Count != 0) Restore();
             return;
         }
-        if (!Hidden) return;
         FlightHud hud = SceneSingleton<FlightHud>.i;
         Hide(hud != null ? HudCanvas?.GetValue(hud) as Canvas : null);
         Hide(ParentCanvas(SceneSingleton<CombatHUD>.i));
@@ -71,7 +88,7 @@ internal static class HudHide
 
     internal static void Reset()
     {
-        if (Hidden) Restore();
+        Restore();
         Hidden = false;
     }
 }

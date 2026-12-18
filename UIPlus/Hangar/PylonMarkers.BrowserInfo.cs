@@ -67,7 +67,7 @@ internal sealed partial class PylonMarkers
             (_stockInfo.anchorMax.y - _stockInfo.anchorMin.y) * _bottom.rect.height);
         var font = _stockInfo.GetComponentInChildren<TMP_Text>(true) ?? _stock.Livery?.captionText;
         _descriptionText = HangarUi.Label("", _aircraftDescription, font, 13f, TitleMenuLayout.Dim);
-        _descriptionText.enableWordWrapping = true;
+        _descriptionText.textWrappingMode = TMPro.TextWrappingModes.Normal;
         _descriptionText.overflowMode = TextOverflowModes.Ellipsis;
         HangarUi.Stretch(_descriptionText.rectTransform, 10f, 4f, 10f, 4f);
     }
