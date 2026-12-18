@@ -54,6 +54,7 @@ internal sealed class ChaseHudUpdater : MonoBehaviour
         TargetingScreenOverlay.Tick(cam);
         MissileIndicatorsCompat.Tick(HudElementPositions.Style.Value, !stockHud && Plugin.MatchMissileIndicators.Value);
         HudHide.Apply(stockHud);   // last: everything else has had its say this frame
+        DiamondHoverLabel.Tick();
         HudPresentation.Capture();
         try { HudBootAnimation.Tick(cam); }
         catch (System.Exception e)
@@ -76,5 +77,6 @@ internal sealed class ChaseHudUpdater : MonoBehaviour
         HudElements.FadeHelmet(false);
         HudElements.Dispose();
         TargetingScreenOverlay.Dispose();
+        DiamondHoverLabel.Dispose();
     }
 }
