@@ -1,3 +1,4 @@
+using System;
 using HarmonyLib;
 using NuclearOption.PhysicalHUD;
 
@@ -33,6 +34,38 @@ internal static class LegacyHudMode
         _switching = true;
         try { manager.SetMode(HUDMode.LegacyCanvas); }
         finally { _switching = false; }
+    }
+
+    [HarmonyPatch(typeof(PhysicalHUDAppManager), "OnUnitDisable")]
+    private static class PhysicalWeaponIndicatorCleanup
+    {
+        private static Action<PhysicalWeaponIndicator> _unsubscribe;
+        private static bool _loggedFailure;
+
+        private static void Prefix(PhysicalHUDAppManager __instance)
+        {
+            try
+            {
+                if (__instance == null || __instance.Apps == null) return;
+
+                // Unity skips OnDestroy for apps that have never been active.
+                foreach (var app in __instance.Apps)
+                {
+                    if (app is PhysicalWeaponIndicator indicator && indicator != null)
+                    {
+                        _unsubscribe ??= AccessTools.MethodDelegate<Action<PhysicalWeaponIndicator>>(
+                            AccessTools.Method(typeof(PhysicalWeaponIndicator), "Unsubscribe"));
+                        _unsubscribe(indicator);
+                    }
+                }
+            }
+            catch (Exception error)
+            {
+                if (_loggedFailure) return;
+                _loggedFailure = true;
+                Plugin.Logger?.LogWarning($"Physical HUD weapon indicator cleanup failed: {error.Message}");
+            }
+        }
     }
 
     // SetMode announces "HUD Mode: ..." in the chat; UI Plus's own switch stays silent.

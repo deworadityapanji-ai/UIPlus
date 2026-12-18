@@ -1,0 +1,16 @@
+// Ejecting must not leave the physical HUD weapon indicator subscribed: PhysicalWeaponIndicator in player.log must stay 0
+// (UI Plus 0.4.0 logged one error per physics frame after the jet was lost).
+{
+  "mission": "airborne", "aircraft": "Multirole1", "mods": "clean",
+  "plugins": ["../../UIPlus/bin/Release/netstandard2.1", "../../../NO-ChaseCamPlus/ChaseCamPlus/bin/Debug/net472"],
+  "timeout": 90,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "flying" },
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "path": "mission.time_s", "gt": 0 }, "timeout": 8, "hold": 5, "label": "steady" },
+    { "mark": { "label": "out" } },
+    { "act": { "eject": true } },
+    { "check": { "event": "eject", "since": "out" }, "within": 5, "label": "ejected" },
+    { "wait": { "path": "mission.time_s", "gt": 0 }, "timeout": 14, "hold": 10, "label": "old jet ticks on" }
+  ]
+}
