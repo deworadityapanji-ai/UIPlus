@@ -28,6 +28,7 @@ internal static class ChaseHud
     {
         static void Prefix(ref bool ___showHUD)
         {
+            LegacyHudMode.Tick();
             if (!LegacyHudMode.Physical && Plugin.FlightHud.Value && !ArcadeCamBridge.HudViewShowing)
                 ___showHUD = true;
         }
@@ -135,6 +136,16 @@ internal static class ChaseHud
         [HarmonyPostfix, HarmonyPriority(Priority.Last)]
         static void Postfix()
         {
+            LegacyHudMode.Tick();
+            var cam = SceneSingleton<CameraStateManager>.i;
+            // Orbit EnterState disables the flight canvas even on a switch after UpdateState.
+            HudCameraView view = HudViews.Current(cam);
+            if (view == HudCameraView.Chase && Plugin.FlightHud.Value) EnforceHudVisibility(true);
+            else if (view == HudCameraView.Orbit && HudViews.Orbit.Value)
+            {
+                EnforceHudVisibility(true);
+                _orbitShown = true;
+            }
             HudSwitchFrames.AfterSwitch();
             HudPresentation.Reapply();
         }

@@ -1,6 +1,6 @@
 # UI Plus
 
-**A HUD overhaul for Nuclear Option: four HUD styles, and an in-game editor that makes almost everything on screen yours to move, resize, restyle or hide.**
+**A HUD overhaul for Nuclear Option: six custom HUD styles, and an in-game editor that makes almost everything on screen yours to move, resize, restyle or hide.**
 
 > **Beta.** UI Plus is being tested before it goes on NOMM (planned for December). Bug reports, screenshots and layout ideas are very welcome: [open an issue](https://github.com/deworadityapanji-ai/UIPlus/issues).
 
@@ -21,6 +21,12 @@ Give mission subtitle speakers a colour relative to each player with TMP link ta
 
 Faction names and tags match without regard to case. Players without UI Plus see plain text: the link tags have no visible decoration. In UI Plus subtitles, a recognised link takes priority over an author's speaker colour; otherwise `<color=...>` is kept, then matching player/unit names and faction-only delivery determine the colour. Unmatched speakers stay white. Body rich text is unchanged.
 
+**UI PLUS > Messages > Chat visibility** defaults to **Auto**, which keeps the usual expiry and style behaviour. **Always** keeps the latest ten messages visible in every style, including Native. Kill messages still expire. Player chat stays in the log while mission and radio subtitles continue. The log starts below Tactical's map, Wingman's targeting screen and Thunder's data block; move or resize **Chat log** in the layout editor. Switching back to Auto resumes normal expiry.
+
+**WingmanSlant** in HUD Layout now controls the tilt of speed and altitude, including the Wingman readout skin in Arcade. Turn it off for upright readouts. Your editor rotation still applies.
+
+**0.5.0 fixes** cover false or missing helicopter VRS warnings and a stale physical HUD subscription that could cause an error on the next map.
+
 Player chat names use friendly/enemy/neutral theme colours by default. **UI PLUS → Messages → Chat name colours → Game** restores the game's colours.
 
 ## HUD styles
@@ -31,7 +37,13 @@ Player chat names use friendly/enemy/neutral theme colours by default. **UI PLUS
 | **Wingman** | Project Wingman | Slanted readouts, the HULL throttle and fuel bar, the weapon star |
 | **Dashboard** | Cockpit instrument panels | Every instrument in one strip along the bottom, made to glance at |
 | **Thunder** | War Thunder | A dense text readout, faction score bar, map in the top-right corner |
-| **Native** | The game itself | The game's own HUD, with your positions |
+| **Native** | The game itself | The game's 3D cockpit HUD or its flat HUD with your positions |
+
+**Native** uses the game's 3D cockpit HUD and its own startup screen by default. In **HUD Views**, set **Native cockpit HUD** (`NativeCockpitHud`) to **Flat** for the movable legacy layout or **Game 3D** to return.
+
+Enabled chase, orbit and ArcadeCam HUD views automatically use the flat HUD. Disabled views and unrelated cameras leave the current mode alone. Custom styles always use the flat HUD. The game's **Weapons and countermeasures** setting still applies to Native: with **HMD** chosen, the flat HUD shows them in the corner, the only place it can draw them. Hide HUD and HIDE UI also hide the 3D HUD.
+
+In 3D the layout editor offers only **Chat log** and **Weapon range (large)**. Both stay fixed on screen as you look around. The cockpit instruments belong to the game and cannot be moved. The targeting camera overlay stays off in Native cockpit view.
 
 On the **Wingman** weapon star, **LINK** and **AUTO** appear when the loaded gun or turret stations support them and there is room. The vanilla **Link Guns** and **Toggle Turret Control** keybinds always work.
 
@@ -52,13 +64,14 @@ Open it from the **UI PLUS** tab in the game's settings (or from Configuration M
 - **Resize and rotate** with the square and ↻ handles on the selected element.
 - **Show or hide** any element from the list.
 - **Skins:** many elements have alternative looks. For example, the weapon list (Arcade list, Wingman cluster or Tactical) and speed and altitude readouts in Arcade and Wingman. In the replacement layouts, choose the Tactical compass tape or Tactical brackets for the map.
+- **Weapon range (large)** starts hidden in Native and all six custom styles. Choose **ADD** under Extras for a range bar with target distance and a flashing SHOOT cue, or choose **Text only** for a single line. It replaces the built-in range while visible. Without a target it shows MAX and the applicable NEZ. Weapons without range data hide it outside the editor.
 - **Extras:** add elements from another style. For example, Arcade's fuel tapes in Wingman, Thunder's data block in Arcade, or the Wingman star on its own. The Tactical kill and score tiles, objective cards, event banner and target card start hidden in Arcade, Wingman, Dashboard, Thunder and Analog. Use ADD to show them.
 
 Every style keeps its own saved layout. **Reset** puts the style you're editing back to its defaults, and **Reset element** does the same for one element.
 
 ## Also included
 
-- **HUD boot animation:** Full (default), Quick or Off in **UI PLUS → HUD STARTUP**, with optional air starts. **Debug / Play boot animation now** replays it in flight; `UIPlus.Plugin.AgenticState()` reports its state.
+- **HUD boot animation on the flat HUD:** Full (default), Quick or Off in **UI PLUS → HUD STARTUP**, with optional air starts. **Debug / Play boot animation now** replays it in flight; `UIPlus.Plugin.AgenticState()` reports its state.
 - The HUD in **chase, cockpit and orbit** views (each can be switched off).
 - **Show in HUD view** defaults to on and uses your UI Plus layout in ArcadeCam's nose camera. Requires ArcadeCam with HUD view support.
 - **Targeting camera feed** on the HUD.
@@ -90,10 +103,15 @@ Click a rank header to fold its group. Folds are saved in the config under Hanga
 The **Weapon picker** lists favourites and weapons from the aircraft's standard loadouts first. Click a star or press **F** on the highlighted weapon when search is unfocused to toggle a global favourite.
 **Weapon picker style** offers **Popup** (default) or **Full browser**, with a card grid, arrow-key navigation, and a scrollable weapon detail pane. With **Pylon markers only**, Full browser replaces the stock weapon info strip and keeps the aircraft description in the side list footer or a panel at the bottom.
 
-**Livery picker** (on by default) adds live search and tabs for Official, Workshop, and Custom liveries at airbases.
+**Livery picker** (on by default) adds live search and tabs for Official, Workshop, and Custom liveries at airbases. Click a star to make a livery a favourite for that aircraft: favourites are listed first and have their own tab.
+**Start with a random favourite livery** (on by default) picks one of them each time you select the aircraft. The **RANDOM** button by the livery picks another at any time: from your favourites when you have some, otherwise from all of them. Each has its own setting.
 
 **Weapon slots** controls where you open weapon choices. **Hybrid** (default) shows clickable pylon markers alongside the bottom bar. **Bottom bar** keeps the stock layout. **Pylon markers only** hides the bar while the custom Weapon picker is available.
-**Pylon labels** places callouts **Near pylons** by default, or in columns with **Beside aircraft**.
+**Pylon labels** places callouts **Near pylons** by default, or in columns with **Beside aircraft**. **Hidden** keeps just the markers.
+
+**Drag weapons between pylons**: hold the left mouse button on a loaded marker and drag to another to copy its weapon. Pylons that cannot take it disappear, free ones turn green, and nothing changes until you let go. **Snap to pylon** previews the weapon in place and, if the same rack does not fit, uses the closest rack of the same weapon; the caption says when the count differs. **Esc** cancels. Right-click a marker to empty that pylon (both sides of a linked pair). Only weapons the game offers for that pylon can be used. **Weapon counts on pylons** shows how many each one carries.
+
+Weapon dragging, snapping, counts and right-click clearing are based on work contributed by **Rusty** (o.o_rusty_o.o). Their [Loadout Camera](https://github.com/hangarworkshopmods-maker/Nuclear-Option-LoadoutCamera) is optional. The drag preview is written to follow its raised aircraft, but the two mods have not been tested together yet.
 
 Pylon markers inspired by **New Loadouts** by nonze-inz8, used with permission.
 
@@ -170,6 +188,7 @@ Restart the game after adding or changing a dialogue file. The game's log (`BepI
 
 - Split out of [ArcadeCam](https://github.com/deworadityapanji-ai/ArcadeCam), itself a fork of [ChaseCamPlus by CarloApri](https://github.com/CarloApri/NO-ChaseCamPlus). The original MIT licence is kept.
 - Integrations made with the permission of the authors of Ace Combat Style Reloads (Dandy-Yak), KaceyTronic RWR (KcTries) and WSO Yappinator (nikkorap). Full details in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+- Weapon dragging between pylons, snapping, counts and right-click clearing were contributed by Rusty (o.o_rusty_o.o).
 - Steady HUD is built in from [SteadyHudMarkers](THIRD-PARTY-NOTICES.md) by musket golfer, with their permission.
 - The Galaxy dialogue file transcribes the lines of nikkorap's Galaxy voice pack for WSO Yappinator. The voice pack and its lines are his.
 - Made with substantial AI assistance.
@@ -189,7 +208,5 @@ scripts/install-mod.ps1
 ## License
 
 MIT. See [LICENSE](LICENSE).
-
-UI Plus HUD styles use the game's legacy HUD. Choose the Stock style to keep 0.35's 3D HUD, and disable legacy-only features (chase, orbit and HUD-view HUD, layout editing, and custom instrument attachments). While any of these features is enabled, UI Plus keeps the game in LegacyCanvas mode.
 
 Tactical HUD shows floating flight readouts, an amber heading tape, minimap objective cards, and a bracketed weapon and countermeasure display. It also shows selected-target range and closing speed, local kills and score, and brief banners for kills and faction objective completions.

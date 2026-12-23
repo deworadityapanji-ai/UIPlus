@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
 using NuclearOption.UIStyleSystem;
+using NuclearOption.PhysicalHUD;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -31,11 +32,11 @@ internal static partial class ArcadeHud
     {
         range = default;
         CombatHUD hud = SceneSingleton<CombatHUD>.i;
-        if (hud == null) return false;
+        if (hud == null || hud.aircraft != aircraft) return false;
         _weaponStateField ??= AccessTools.Field(typeof(CombatHUD), "weaponState");
         object state = _weaponStateField?.GetValue(hud);
-        if (state == null || state.GetType().Name != "HUDMissileState") return false;
-        if (_rsMax == null)
+        if (state is not HUDMissileState && state is not PhysicalHUDMissileState) return false;
+        if (_rsMax?.DeclaringType != state.GetType())
         {
             System.Type t = state.GetType();
             _rsHidden = AccessTools.Field(t, "hidden");
@@ -74,7 +75,8 @@ internal static partial class ArcadeHud
         "rMaxTransform", "rMinTransform", "rNETransform", "maxTargetDistTransform",
         "minTargetDistTransform", "targetDistSpan", "avgDistTransform", "outRangeTransform",
     };
-    private static readonly List<(CanvasGroup Group, bool Owned)> HiddenRange = new();
+    private static readonly List<(CanvasGroup Group, bool Owned, float Alpha)> HiddenRange = new();
+    private static readonly List<Renderer> HiddenMeshes = new();
     private static Object _hiddenRangeState;
 
     // Faded out with a transparency group: the game keeps updating the parts (we read its
@@ -86,24 +88,42 @@ internal static partial class ArcadeHud
         {
             _weaponStateField ??= AccessTools.Field(typeof(CombatHUD), "weaponState");
             state = _weaponStateField?.GetValue(hud) as Object;
-            if (state != null && state.GetType().Name != "HUDMissileState") state = null;
+            if (state is not HUDMissileState && state is not PhysicalHUDMissileState) state = null;
         }
-        if (state == _hiddenRangeState && (state == null || HiddenRange.Count > 0)) return;
-        foreach (var (group, owned) in HiddenRange)
-            if (group != null) { if (owned) Object.Destroy(group); else group.alpha = 1f; }
+        if (ReferenceEquals(state, _hiddenRangeState) && (state == null || HiddenRange.Count + HiddenMeshes.Count > 0)) return;
+        foreach (var renderer in HiddenMeshes)
+            if (renderer != null) renderer.forceRenderingOff = false;
+        HiddenMeshes.Clear();
+        foreach (var (group, owned, alpha) in HiddenRange)
+            if (group != null)
+            {
+                group.alpha = alpha;
+                if (owned) Object.Destroy(group);
+            }
         HiddenRange.Clear();
         _hiddenRangeState = state;
         if (state == null) return;
         var seen = new HashSet<GameObject>();
         void Hide(object part)
         {
+            if (state is PhysicalHUDMissileState)
+            {
+                // Leave enabled and text intact for the game's hint and range logic.
+                Renderer renderer = part is TextMeshPro text ? text.renderer : part as Renderer;
+                if (renderer != null && !renderer.forceRenderingOff)
+                {
+                    renderer.forceRenderingOff = true;
+                    HiddenMeshes.Add(renderer);
+                }
+                return;
+            }
             GameObject go = part is Component c ? c.gameObject : part as GameObject;
             if (go == null || !seen.Add(go)) return;
             CanvasGroup group = go.GetComponent<CanvasGroup>();
             bool owned = group == null;
             if (owned) group = go.AddComponent<CanvasGroup>();
+            HiddenRange.Add((group, owned, group.alpha));
             group.alpha = 0f;
-            HiddenRange.Add((group, owned));
         }
         foreach (string name in NativeRangeParts)
         {
@@ -182,7 +202,8 @@ internal static partial class ArcadeHud
     private static void UpdateRangeScale(Aircraft aircraft)
     {
         if (_rangeScale == null) return;
-        bool show = ReadRange(aircraft, out WeaponRange r);
+        WeaponRange r = default;
+        bool show = !LargeRangeVisible && ReadRange(aircraft, out r);
         if (_rangeScale.gameObject.activeSelf != show) _rangeScale.gameObject.SetActive(show);
         if (!show) return;
         float h = _rangeH;
@@ -245,7 +266,7 @@ internal static partial class ArcadeHud
     /// </summary>
     private static string RangeText(Aircraft aircraft, bool compact)
     {
-        if (!ReadRange(aircraft, out WeaponRange r)) return null;
+        if (LargeRangeVisible || !ReadRange(aircraft, out WeaponRange r)) return null;
         string alert = Hex(AlertColour());
         string Dimmed(string s) => $"<alpha=#80>{s}<alpha=#FF>";
         if (!r.HasTarget)

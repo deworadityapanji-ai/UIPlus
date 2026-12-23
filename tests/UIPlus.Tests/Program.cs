@@ -5,11 +5,23 @@ using UIPlus.Menu;
 
 int checks = 0, failures = 0;
 
+Expect(HudElementPositions.TacticalTarget == 42 && HudElementPositions.ChatLog == 43 &&
+    HudElementPositions.LargeRange == 44 && HudElementPositions.Count == 45, true, "Appended layout ids");
+Expect(ElementLooks.ReadoutTilt(false, true) == 0 && ElementLooks.ReadoutTilt(false, false) == 0, true, "Upright readouts");
+Expect(ElementLooks.ReadoutTilt(true, true) == 7 && ElementLooks.ReadoutTilt(true, false) == -7, true, "Slanted readouts");
+Expect(float.IsNegativeInfinity(ElementLooks.FeedTime(true, true, 10)), true, "Retain messages");
+Expect(ElementLooks.FeedTime(true, false, 10) == 10 && ElementLooks.FeedTime(false, true, 10) == 10,
+    true, "Kill and Auto clocks advance");
+
 HudStyle[] tacticalPartStyles = { HudStyle.Arcade, HudStyle.Wingman, HudStyle.Dashboard, HudStyle.Thunder, HudStyle.Analog };
 int[] tacticalExtras = { HudElementPositions.TacticalCounters, HudElementPositions.TacticalObjectives,
     HudElementPositions.TacticalEvent, HudElementPositions.TacticalTarget };
 foreach (HudStyle style in System.Enum.GetValues<HudStyle>())
 {
+    Expect(ElementLooks.IsExtra(style, HudElementPositions.LargeRange), true, $"{style} large range extra");
+    Expect(ElementLooks.DefaultFor(style, HudElementPositions.LargeRange).Hidden, true, $"{style} range default");
+    Expect(ElementLooks.Skins(style, HudElementPositions.LargeRange) is ["Bar", "Text only"], true, $"{style} range skins");
+    Expect(ElementLooks.IsExtra(style, HudElementPositions.ChatLog), false, $"{style} chat is standard");
     bool hasParts = System.Array.IndexOf(tacticalPartStyles, style) >= 0;
     bool hasBlocks = style is HudStyle.Arcade or HudStyle.Wingman;
     Expect(ElementLooks.Skins(style, HudElementPositions.Compass)?[ElementLooks.TacticalCompassSkin] == "Tactical",
@@ -151,6 +163,30 @@ void Near(float actual, float expected, string description)
     checks++;
     if (!(Math.Abs(actual - expected) <= 0.00001f))
         Fail(description + $": expected {expected}, got {actual}");
+}
+
+foreach (HudStyle style in System.Enum.GetValues<HudStyle>())
+foreach (HudCameraView view in System.Enum.GetValues<HudCameraView>())
+foreach (NativeCockpitHud preference in System.Enum.GetValues<NativeCockpitHud>())
+for (int flags = 0; flags < 16; flags++)
+{
+    var desired = HudViewPolicy.DesiredMode(style, view, (flags & 1) != 0, (flags & 2) != 0,
+        (flags & 4) != 0, (flags & 8) != 0, preference);
+    NativeCockpitHud? expected = style != HudStyle.Native ? NativeCockpitHud.Flat : view switch
+    {
+        HudCameraView.Chase when (flags & 1) != 0 => NativeCockpitHud.Flat,
+        HudCameraView.Orbit when (flags & 2) != 0 => NativeCockpitHud.Flat,
+        HudCameraView.Cockpit when (flags & 4) != 0 => preference,
+        HudCameraView.HudView when (flags & 8) != 0 => NativeCockpitHud.Flat,
+        _ => null
+    };
+    Expect(desired == expected, true, $"Mode {style} {view} {flags} {preference}");
+}
+
+foreach (int setting in new[] { 0, 1, 2 })
+{
+    Expect(HudViewPolicy.FlatWeapons(setting, nativeFlat: false) == setting, true, $"Weapons {setting} unchanged outside Native flat");
+    Expect(HudViewPolicy.FlatWeapons(setting, nativeFlat: true) == (setting == 0 ? 1 : setting), true, $"Weapons {setting} in Native flat");
 }
 
 HudCameraView noseView = HudViewPolicy.Resolve(HudCameraView.Other, hudViewShowing: true);
@@ -509,6 +545,60 @@ foreach (bool markersOnly in new[] { false, true })
 Expect(WeaponPickerOptions.CardColumns(100f) == 1 && WeaponPickerOptions.CardColumns(317f) == 1 &&
     WeaponPickerOptions.CardColumns(318f) == 2 && WeaponPickerOptions.CardColumns(690f) == 4,
     true, "Browser fits cards and gaps without requiring two columns on narrow screens");
+PylonCopyRules.Offer Rack(int ammo, bool exact = false, bool same = true) => new(exact, same, ammo);
+Expect(PylonCopyRules.Best(new[] { Rack(0, same: false), Rack(1), Rack(3, exact: true) }, 3, snap: true) == 2 &&
+    PylonCopyRules.Best(new[] { Rack(1), Rack(2) }, 3, snap: true) == 1 &&
+    PylonCopyRules.Best(new[] { Rack(4), Rack(2) }, 3, snap: true) == 1 &&
+    PylonCopyRules.Best(new[] { Rack(6) }, 3, snap: true) == 0, true, "Snap takes the same rack, then the closest, smaller on a tie");
+Expect(PylonCopyRules.Best(new[] { Rack(3), Rack(2) }, 3, snap: false) == -1 &&
+    PylonCopyRules.Best(new[] { Rack(3, same: false), Rack(0) }, 3, snap: true) == -1 &&
+    PylonCopyRules.Best(Array.Empty<PylonCopyRules.Offer>(), 3, snap: true) == -1, true, "Without snap only the same rack fits");
+{
+    object a = new(), b = new();
+    int[] Drop(int[] choices, object?[] racks, bool[] loaded, byte[]?[] blockers)
+    {
+        PylonCopyRules.Restrict(choices, new[] { 0, 1, 1, 3 }, racks!, loaded, blockers!);
+        return choices;
+    }
+    var none = new byte[]?[4];
+    Expect(Drop(new[] { 5, 5, 5, 5 }, new[] { a, a, a, b }, new bool[4], none).SequenceEqual(new[] { 5, 5, 5, 5 }) &&
+        Drop(new[] { 5, 5, -1, 5 }, new[] { a, a, null, a }, new bool[4], none)[1] == -1 &&
+        Drop(new[] { 5, 5, 5, 5 }, new[] { a, a, b, a }, new bool[4], none)[1] == -1, true, "A linked pair needs the same rack on both sides");
+    Expect(Drop(new[] { 5, 5, 5, 5 }, new[] { a, a, a, a }, new[] { true, false, false, false }, new byte[]?[] { new byte[] { 3 }, null, null, null })
+        .SequenceEqual(new[] { 5, 5, 5, -1 }) &&
+        Drop(new[] { 5, 5, 5, 5 }, new[] { a, a, a, a }, new bool[4], new byte[]?[] { new byte[] { 3, 9 }, null, null, null })[3] == 5, true,
+        "A drop never pushes a weapon off another pylon");
+}
+{
+    // Empty pylons are null. Two separate arrays, as after loading a saved preset.
+    PresetData Loaded(params string?[] weapons) => new() { Weapons = weapons!, Fuel = 0.5f };
+    Expect(LoadoutPresets.Matches(Loaded(null, "a", null), Loaded(null, "a", null)) &&
+        !LoadoutPresets.Matches(Loaded(null, "a"), Loaded("a", null)) && !LoadoutPresets.Matches(Loaded("a"), Loaded("a", null)),
+        true, "Presets with empty pylons compare safely");
+    var keys = new List<string> { "Builtin:0", "Builtin:1", "Workshop:9" };
+    var labels = new List<string> { "Grey", "Desert", "Shark (workshop)" };
+    var group = new AircraftPresets();
+    LoadoutPresets.ToggleLivery(group, 1, keys, labels);
+    LoadoutPresets.ToggleLivery(group, 2, keys, labels);
+    var file = new PresetFile();
+    file.Aircraft["jet"] = group;
+    using var stream = new MemoryStream();
+    LoadoutPresets.Write(stream, file);
+    stream.Position = 0;
+    Expect(LoadoutPresets.Read(stream, out PresetFile read) &&
+        LoadoutPresets.FavouriteLiveries(read.Aircraft["jet"].Liveries, keys, labels).SetEquals(new[] { 1, 2 }) &&
+        LoadoutPresets.FavouriteLiveries(read.Aircraft["jet"].Liveries, new[] { "Builtin:0", "Builtin:1" }, new[] { "Desert", "Grey" })
+            .SetEquals(new[] { 0 }) && LoadoutPresets.FavouriteLiveries(null, keys, labels).Count == 0, true,
+        "Favourite liveries are saved and follow their name when the game reorders them");
+    LoadoutPresets.ToggleLivery(group, 1, keys, labels);
+    LoadoutPresets.ToggleLivery(group, 2, keys, labels);
+    Expect(group.Liveries == null, true, "Unstarring removes a favourite livery");
+    int First(int n) => 0;
+    Expect(LiveryPickerOptions.Random(new[] { 1, 2 }, 1, First) == 2 && LiveryPickerOptions.Random(new[] { 1 }, 1, First) == 1 &&
+        LiveryPickerOptions.Random(new[] { 1 }, 0, First) == 1 && LiveryPickerOptions.Shuffle(new[] { 2 }, 3, 1, First) == 2 &&
+        LiveryPickerOptions.Shuffle(new[] { 2 }, 3, 2, First) == 0 && LiveryPickerOptions.Shuffle(Array.Empty<int>(), 1, 0, First) == 0,
+        true, "Random liveries change whenever they can and prefer favourites");
+}
 var cardCells = WeaponPickerOptions.CardCells(new[]
 {
     (0, WeaponSection.Empty), (1, WeaponSection.Favourites), (2, WeaponSection.Favourites), (3, WeaponSection.Favourites),
@@ -546,6 +636,14 @@ var visibleLiveries = new List<int>();
 LiveryPickerOptions.Filter(liveryEntries, LiveryTab.All, "", visibleLiveries);
 Expect(visibleLiveries.SequenceEqual(new[] { 1, 3, 0, 4, 2 }), true,
     "ALL groups Official, Workshop and Custom in stock order within each group");
+var starred = new HashSet<int> { 4 };
+var starredShown = new List<int>();
+LiveryPickerOptions.Filter(liveryEntries, LiveryTab.All, "", starredShown, starred);
+Expect(starredShown[0] == 4 && starredShown.Count == 5 && starredShown.Distinct().Count() == 5, true, "Favourite liveries come first, once");
+LiveryPickerOptions.Filter(liveryEntries, LiveryTab.Favourites, "", starredShown, starred);
+Expect(starredShown.SequenceEqual(new[] { 4 }), true, "The favourites tab lists only favourites");
+LiveryPickerOptions.Filter(liveryEntries, LiveryTab.Workshop, "", starredShown, starred);
+Expect(starredShown.Contains(4), true, "Source tabs keep their favourites");
 int liveryCursor = LiveryPickerOptions.Move(1, visibleLiveries.Count, 1, home: false, end: false);
 Expect(LiveryPickerOptions.StockIndex(visibleLiveries, liveryCursor) == 0 &&
     LiveryPickerOptions.StockIndex(visibleLiveries, visibleLiveries.IndexOf(3)) == 3, true,
@@ -1163,6 +1261,13 @@ for (int bit = 0; bit < 9; bit++)
 }
 Expect(new TargetingScreenState(true, true, true, true, true, true, true, false, true).Visible, true,
     "A running native targeting feed appears on the local chase HUD");
+Expect(TargetingScreenLayout.FrameAspect(1.8f) == 1.8f && TargetingScreenLayout.FrameAspect(5.5f) == 5.5f &&
+    TargetingScreenLayout.FrameAspect(float.NaN) == TargetingScreenLayout.DefaultAspect && TargetingScreenLayout.FrameAspect(0.1f) == 0.8f,
+    true, "The targeting frame follows a wide feed");
+TargetingScreenLayout.FitHeight(100f, 1.8f, 2.4f, out float normalWidth, out float normalHeight);
+TargetingScreenLayout.FitHeight(100f, 6f, 2.4f, out float wideWidth, out float wideHeight);
+Expect(Math.Abs(normalWidth - 180f) < 0.01f && Math.Abs(normalHeight - 100f) < 0.01f && Math.Abs(wideWidth - 240f) < 0.01f &&
+    Math.Abs(wideHeight - 40f) < 0.01f, true, "A strip section keeps its height until the feed is very wide, then gets shorter");
 var fittedImage = TargetingScreenLayout.FitImage(460.8f, 256f, 2f, 1.8f);
 Near(fittedImage.Width / fittedImage.Height, 1.8f, "The border does not distort the actual video image");
 Expect(fittedImage.Left >= 2f && fittedImage.Top >= 2f, true, "The image stays inside its frame padding");

@@ -359,6 +359,11 @@ internal sealed partial class WeaponPicker : MonoBehaviour
         option.Info.rectTransform.anchorMax = Vector2.one;
         option.Info.rectTransform.offsetMin = new Vector2(8f * s, 0f);
         option.Info.rectTransform.offsetMax = new Vector2(-38f * s, 0f);
+        if (!_browser)
+        {
+            Fit(option.Name, 0.70f);
+            Fit(option.Info, 0.76f);
+        }
         if (!string.IsNullOrEmpty(option.MountKey))
         {
             var starHit = TitleMenuLayout.Paint("Favourite", row, Color.clear);
@@ -385,6 +390,14 @@ internal sealed partial class WeaponPicker : MonoBehaviour
         rule.offsetMin = new Vector2(10f * s, 0f);
         rule.offsetMax = new Vector2(-4f * s, 1f * s);
         if (_browser) PlaceCardContents(option);
+    }
+
+    // Shrink a long name or detail before cutting it off.
+    private static void Fit(TMP_Text text, float smallest)
+    {
+        text.fontSizeMax = text.fontSize;
+        text.fontSizeMin = text.fontSize * smallest;
+        text.enableAutoSizing = true;
     }
 
     private void AddHeader(WeaponSection section, string text, float s)

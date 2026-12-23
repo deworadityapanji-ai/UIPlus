@@ -72,7 +72,7 @@ internal static partial class ArcadeHud
         _tgtPreview.enabled = editing && !showing;
         if (_tgtAlpha <= 0f && !editing) return;
 
-        float aspect = Mathf.Clamp(TargetingScreenOverlay.LastFeedAspect, 0.8f, 2.4f);
+        float aspect = TargetingScreenLayout.FrameAspect(TargetingScreenOverlay.LastFeedAspect);
         ElementLooks.Look look = ElementLooks.Get(TargetItem);
         float size = look.Scale;   // the feed is drawn into this rectangle, so it is sized, not scaled
         float unit = 1080f / Mathf.Max(1, Screen.height);
@@ -81,10 +81,9 @@ internal static partial class ArcadeHud
         bool header = !_minimal;
         if (_minimal)
         {
-            // A section on the strip's right end, the strip's height.
-            h = StripHeight * size;
-            fh = h - TgtPad * 2f - 14f;
-            fw = fh * aspect;
+            // A section on the strip's right end, the strip's height unless the feed is very wide.
+            TargetingScreenLayout.FitHeight(StripHeight * size - TgtPad * 2f - 14f, aspect, 2.4f, out fw, out fh);
+            h = fh + TgtPad * 2f + 14f;
             w = fw + TgtPad * 2f;
             _tgtPanel.anchorMin = _tgtPanel.anchorMax = new Vector2(1f, 0f);
             _tgtPanel.pivot = Vector2.zero;

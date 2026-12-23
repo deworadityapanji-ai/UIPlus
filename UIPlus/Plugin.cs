@@ -161,6 +161,7 @@ public class Plugin : BaseUnityPlugin
     {
         HudBootAnimation.RestoreFrame();
         LegacyHudMode.Tick();
+        NativeWeaponPanel.Sync();
         PresetStore.FlushPending();
         HudLayoutEditor.Update();
         HudHide.Poll();

@@ -39,6 +39,7 @@ internal sealed class SettingsPage : MonoBehaviour
         (null, null, "WHERE THE HUD SHOWS"),
         ("Chase HUD", "FlightHud", "Chase view"),
         (HudViews.Section, "ShowInCockpit", "Cockpit view"),
+        (HudViews.Section, "NativeCockpitHud", "Native cockpit HUD"),
         (HudViews.Section, "ShowInOrbit", "Orbit camera"),
         (HudViews.Section, "ShowInHudView", "Show in HUD view (requires ArcadeCam)"),
         (null, null, "HUD ELEMENTS"),
@@ -56,6 +57,7 @@ internal sealed class SettingsPage : MonoBehaviour
         ("HUD Layout", "PlainBackingWhenMoved", "Plain map backing when moved"),
         ("Compatibility", "FixTargetArrow", "Fix the target arrow for targets behind you"),
         (null, null, "MESSAGES"),
+        ("Messages", "ChatVisibility", "Chat visibility"),
         ("Messages", "Chat name colours", "Chat name colours"),
         ("HUD Layout", "PlusSubtitles", "Plus: chat and mission subtitles"),
         (null, null, "STEADY HUD"),
@@ -66,7 +68,7 @@ internal sealed class SettingsPage : MonoBehaviour
         ("HUD Layout", "ArcadeTargetingScreen", "Arcade: targeting screen"),
         ("HUD Layout", "ArcadeWeaponIconRotation", "Arcade: weapon icon rotation"),
         ("HUD Layout", "WingmanTargetingScreen", "Wingman: targeting screen"),
-        ("HUD Layout", "WingmanSlant", "Wingman: lean the side panels"),
+        ("HUD Layout", "WingmanSlant", "Wingman: tilt panels, speed and altitude"),
         ("HUD Layout", "DashboardDockMap", "Dashboard / Analog: dock the map to the panel"),
         ("HUD Layout", "ThunderFactionColours", "Thunder: faction colours"),
         ("HUD Layout", "ThunderFactionPalette#Boscali", "Thunder: Boscali colour"),
@@ -257,8 +259,13 @@ internal sealed class SettingsPage : MonoBehaviour
         AddToggle("Weapon picker", HangarList.WeaponPicker);
         AddDropdown("Weapon picker style", HangarList.PickerStyle);
         AddToggle("Livery picker", HangarList.LiveryPicker);
+        AddToggle("Start with a random favourite livery", HangarList.RandomFavouriteLivery);
+        AddToggle("Random livery button", HangarList.LiveryRandomButton);
         AddDropdown("Weapon slots", HangarList.WeaponSlots);
         AddDropdown("Pylon labels", HangarList.PylonLabels);
+        AddToggle("Weapon counts on pylons", HangarList.WeaponCounts);
+        AddToggle("Drag weapons between pylons", HangarList.DragWeapons);
+        AddToggle("Snap to pylon while dragging", HangarList.SnapToPylon);
         AddToggle("Loadout presets", HangarList.Presets);
         AddToggle("Fix weapon list scrolling", HangarList.FixWeaponScrolling);
 
@@ -644,6 +651,7 @@ internal sealed class SettingsPage : MonoBehaviour
         dropdown.AddOptions(values.Select(v => v switch
         {
             CapacitorDisplay.Text => "Text (CAP %)",
+            NativeCockpitHud.Game3D => "Game 3D",
             CapacitorDisplay.Bar => "Bar with kJ",
             MenuAccent.HudColour => "HUD colour",
             MenuStyle.SideRail => "Side rail",

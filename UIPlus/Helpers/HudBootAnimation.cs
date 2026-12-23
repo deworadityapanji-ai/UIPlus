@@ -128,7 +128,7 @@ internal static class HudBootAnimation
             }
         Entries.Clear();
         _waiting = _playing = _requested = false;
-        if (_screen != null) Object.Destroy(_screen);
+        if (_screen != null) { _screen.SetActive(false); Object.Destroy(_screen); }
         _screen = null;
         _label = null;
         _fill = _screenRect = null;
@@ -169,6 +169,9 @@ internal static class HudBootAnimation
             _seenAircraft = local;
             _airStartPending = local != null && AirStart.Value && !local.IsLanded() && !BootHandler.IsBooting;
         }
+        // A physical cockpit start belongs to the game. Do not replay it on the first chase switch.
+        if (_airStartPending && LegacyHudMode.Physical && HudViews.Current(cam) == HudCameraView.Cockpit
+            && cam.followingUnit == local) _airStartPending = false;
         if (_airStartPending && Allowed(cam)) { _airStartPending = false; Begin(cam, false); }
         if (debug)
         {

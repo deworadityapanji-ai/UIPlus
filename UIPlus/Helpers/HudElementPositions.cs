@@ -12,7 +12,7 @@ internal static partial class HudElementPositions
 {
     private static readonly string[] Names = { "", "Map", "Weapon", "LeftInstruments", "RightInstruments",
         "Compass", "Damage", "Waterline", "SpeedBlock", "AltBlock", "WeaponList", "StatusRow", "VectorGauges", "Caution", "PullUp", "Rwr", "Subtitle", "Banner", "Bars", "Strip", "TopBar", "DataBlock", "WeaponRing", "TargetingScreen", "KillFeed", "RwrAlerts", "FuelTape", "ThrottleTape", "WeaponWheel", "MissileArcs",
-        "Engine", "Airspeed", "Attitude", "Altimeter", "Climb", "Heading", "GMeter", "Aoa", "Stores", "TacticalCounters", "TacticalObjectives", "TacticalEvent", "TacticalTarget" };
+        "Engine", "Airspeed", "Attitude", "Altimeter", "Climb", "Heading", "GMeter", "Aoa", "Stores", "TacticalCounters", "TacticalObjectives", "TacticalEvent", "TacticalTarget", "ChatLog", "LargeRange" };
 
     internal static ConfigEntry<HudStyle> Style;
     internal static ConfigEntry<bool> PlainBackingWhenMoved;
@@ -51,7 +51,7 @@ internal static partial class HudElementPositions
 
     // Which items exist in the current style. Arcade replaces the left/right instrument groups.
     // Arcade also replaces the native weapon panel, so it has nothing to move there.
-    internal static bool Valid(int id) => id >= TacticalCounters ? Style != null && ElementLooks.IsExtra(Style.Value, id) : Style?.Value == HudStyle.Tactical && (id == AltBlock || id == Damage) ? false : Plus
+    internal static bool Valid(int id) => id == ChatLog ? true : id >= TacticalCounters ? Style != null && ElementLooks.IsExtra(Style.Value, id) : Style?.Value == HudStyle.Tactical && (id == AltBlock || id == Damage) ? false : Plus
         // Plus: every native piece stays (and can be moved), plus its own additions.
         ? id <= Waterline || id == Caution || id == PullUp || id == Subtitle || id == Banner || id == VectorGauges
           || id == TopBar || id == Ring || id == KillFeed || ((id == Rwr || id == RwrAlerts) && RwrCompat.Active)
@@ -112,6 +112,8 @@ internal static partial class HudElementPositions
             new ConfigDescription("Plus style: MISSILE / CAUTION and PULL UP / STALL warnings, in the game's HUD font.", null, new ConfigurationManagerAttributes()));
         ArcadeHud.PlusWeaponRing = config.Bind("HUD Layout", "PlusWeaponRing", true,
             new ConfigDescription("Plus style: weapon ring under the weapon panel, split between your weapons: selected lit, next one softly lit, empty dimmed, reloads filling.", null, new ConfigurationManagerAttributes()));
+        ArcadeMessages.Visibility = config.Bind("Messages", "ChatVisibility", ArcadeMessages.ChatVisibility.Auto,
+            "Always keeps the latest ten messages visible. Auto uses normal message expiry and style visibility.");
         ArcadeMessages.ChatNames = config.Bind("Messages", "Chat name colours", ArcadeMessages.ChatNameColours.FriendEnemy,
             "Colour chat names by their faction relative to you. Game keeps the game's team/all-chat colours.");
         ArcadeHud.PlusSubtitles = config.Bind("HUD Layout", "PlusSubtitles", false,
@@ -128,7 +130,7 @@ internal static partial class HudElementPositions
         ArcadeHud.ThunderFactionPalette = config.Bind("HUD Layout", "ThunderFactionPalette", "BDF=#4CAF50, Boscali=#4CAF50, PALA=#E53935, Primeva=#E53935",
             "Thunder style, with ThunderFactionColours on: each faction's colour, as TAG=#RRGGBB pairs separated by commas (faction tag or name). Factions not listed use the game's own faction colour; the log names each faction's tag on first sight.");
         ArcadeHud.WingmanSlant = config.Bind("HUD Layout", "WingmanSlant", true,
-            "Wingman style: lean the readouts (italic text, slanted bars and shapes) like Project Wingman.");
+            "Lean Wingman speed and altitude in all styles and tilt Wingman panels (italic text, slanted bars and shapes) like Project Wingman.");
         PlainBackingWhenMoved = config.Bind("HUD Layout", "PlainBackingWhenMoved", true,
             "Replace the corner-shaped panel art with a plain dark rectangle once the map or weapon panel is moved away from its default corner.");
         for (int i = 1; i < Count; i++)
@@ -138,7 +140,7 @@ internal static partial class HudElementPositions
             AnalogX[i] = BindOffset(config, "Analog" + Names[i] + "XPercent", 0f);
             AnalogY[i] = BindOffset(config, "Analog" + Names[i] + "YPercent", 0f);
             if (i >= AnalogEngine && i < TacticalCounters) continue;
-            if (i <= Waterline || i == Rwr || i == RwrAlerts)
+            if (i == ChatLog || i == LargeRange || i <= Waterline || i == Rwr || i == RwrAlerts)
             {
                 NativeX[i] = BindOffset(config, Names[i] + "XPercent", 0f);
                 NativeY[i] = BindOffset(config, Names[i] + "YPercent", 0f);
