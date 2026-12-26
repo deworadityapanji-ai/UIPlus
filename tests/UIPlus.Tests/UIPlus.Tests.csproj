@@ -14,6 +14,7 @@
     <Compile Include="../../UIPlus/Hangar/WeaponPickerOptions.cs" Link="WeaponPickerOptions.cs" />
     <Compile Include="../../UIPlus/Hangar/LiveryPickerOptions.cs" Link="LiveryPickerOptions.cs" />
     <Compile Include="../../UIPlus/Hangar/PylonLayout.cs" Link="PylonLayout.cs" />
+    <Compile Include="../../UIPlus/Hangar/PylonCopyRules.cs" Link="PylonCopyRules.cs" />
     <Compile Include="../../UIPlus/Hangar/LoadoutPresets.cs" Link="LoadoutPresets.cs" />
     <Compile Include="../../UIPlus/Helpers/HudAttachment.cs" Link="HudAttachment.cs" />
     <Compile Include="../../UIPlus/Helpers/HudViewPolicy.cs" Link="HudViewPolicy.cs" />

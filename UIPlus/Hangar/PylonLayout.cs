@@ -5,7 +5,7 @@ namespace UIPlus.Hangar;
 
 internal enum WeaponSlotStyle { BottomBar, Hybrid, PylonMarkersOnly }
 internal enum PylonState { Empty, Loaded, Blocked }
-internal enum PylonLabelStyle { BesideAircraft, NearPylons }
+internal enum PylonLabelStyle { BesideAircraft, NearPylons, Hidden }
 internal enum PylonSide { None, Left, Right, Above, Below }
 
 internal static class PylonLayout

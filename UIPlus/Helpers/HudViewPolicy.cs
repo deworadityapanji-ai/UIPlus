@@ -2,8 +2,22 @@ namespace UIPlus.Helpers;
 
 internal enum HudCameraView { Other, Chase, Orbit, Cockpit, HudView }
 
+public enum NativeCockpitHud { Game3D, Flat }
+
 internal static class HudViewPolicy
 {
+    // The preference is the NativeCockpitHud setting. Null leaves the current renderer alone.
+    internal static NativeCockpitHud? DesiredMode(HudStyle style, HudCameraView view,
+        bool chase, bool orbit, bool cockpit, bool hudView, NativeCockpitHud preference)
+    {
+        if (style != HudStyle.Native) return NativeCockpitHud.Flat;
+        if (!Shows(view, chase, orbit, cockpit, hudView)) return null;
+        return view == HudCameraView.Cockpit ? preference : NativeCockpitHud.Flat;
+    }
+
+    // The game's weapon setting (0 HMD, 1 corner, 2 none), as its flat HUD should read it.
+    internal static int FlatWeapons(int setting, bool nativeFlat) => nativeFlat && setting == 0 ? 1 : setting;
+
     // The map renderer may be disabled during a view switch or by another minimap mod.
     // Its laid-out rectangle still locates the scope while the HUD anchor is showing.
     internal static bool HasRwrMapLayout(bool mapEnabled, bool anchorShowing, bool maximized, float width, float height) =>

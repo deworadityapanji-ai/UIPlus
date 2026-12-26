@@ -5,7 +5,7 @@ using System.Text;
 
 namespace UIPlus.Hangar;
 
-internal enum LiveryTab { All = -1, Official, Workshop, Custom }
+internal enum LiveryTab { All = -1, Official, Workshop, Custom, Favourites }
 
 internal static class LiveryPickerOptions
 {
@@ -23,6 +23,7 @@ internal static class LiveryPickerOptions
         LiveryTab.Official => "OFFICIAL",
         LiveryTab.Workshop => "WORKSHOP",
         LiveryTab.Custom => "CUSTOM",
+        LiveryTab.Favourites => "FAVOURITES",
         _ => "ALL",
     };
 
@@ -47,15 +48,44 @@ internal static class LiveryPickerOptions
     }
 
     // Result indices always refer to actual dropdown options. Section headers are presentation only.
-    internal static void Filter(IReadOnlyList<(string Key, LiveryTab Tab)> rows, LiveryTab tab, string query, List<int> shown)
+    // Favourites come first under All and have their own tab; the source tabs list everything they hold.
+    internal static void Filter(IReadOnlyList<(string Key, LiveryTab Tab)> rows, LiveryTab tab, string query, List<int> shown,
+        ISet<int> favourites = null)
     {
         shown.Clear();
+        bool all = tab == LiveryTab.All;
+        if (favourites != null && (all || tab == LiveryTab.Favourites))
+            for (int i = 0; i < rows.Count; i++)
+                if (favourites.Contains(i) && Found(i)) shown.Add(i);
+        if (tab == LiveryTab.Favourites) return;
         int first = tab == LiveryTab.All ? (int)LiveryTab.Official : (int)tab;
         int last = tab == LiveryTab.All ? (int)LiveryTab.Custom : (int)tab;
         for (int section = first; section <= last; section++)
             for (int i = 0; i < rows.Count; i++)
-                if ((int)rows[i].Tab == section && rows[i].Key.IndexOf(query, StringComparison.Ordinal) >= 0)
+                if ((int)rows[i].Tab == section && Found(i) && !(all && favourites != null && favourites.Contains(i)))
                     shown.Add(i);
+
+        bool Found(int row) => rows[row].Key.IndexOf(query, StringComparison.Ordinal) >= 0;
+    }
+
+    // One of the pool other than the current livery, or the current one when there is nothing else.
+    // next(n) returns 0..n-1.
+    internal static int Random(IEnumerable<int> pool, int current, Func<int, int> next)
+    {
+        var others = new List<int>();
+        foreach (int index in pool)
+            if (index != current) others.Add(index);
+        return others.Count == 0 ? current : others[next(others.Count)];
+    }
+
+    // The Random button: favourites when they offer a change, otherwise every livery.
+    internal static int Shuffle(ICollection<int> favourites, int count, int current, Func<int, int> next)
+    {
+        int pick = Random(favourites, current, next);
+        if (pick != current) return pick;
+        var every = new int[count];
+        for (int i = 0; i < count; i++) every[i] = i;
+        return Random(every, current, next);
     }
 
     internal static int StockIndex(IReadOnlyList<int> shown, int cursor) =>

@@ -22,6 +22,9 @@ namespace UIPlus.Helpers;
 // The native log always receives every message; in Arcade it is only hidden until chat is opened.
 internal static class ArcadeMessages
 {
+    internal enum ChatVisibility { Auto, Always }
+    internal static ConfigEntry<ChatVisibility> Visibility;
+    internal static bool Persistent => Plugin.IsActive && Visibility?.Value == ChatVisibility.Always;
     internal enum ChatNameColours { FriendEnemy, Game }
     internal static ConfigEntry<ChatNameColours> ChatNames;
 
@@ -110,7 +113,7 @@ internal static class ArcadeMessages
         switch (kind)
         {
             case Kind.Chat:
-                QueueChat(message);
+                if (!Persistent) QueueChat(message);
                 break;
             case Kind.Server:
                 ArcadeHud.QueueSubtitle("SERVER", new Color(0.55f, 0.8f, 1f), message, false);
@@ -165,7 +168,7 @@ internal static class ArcadeMessages
             try { colour = (Color)_chatColour.Invoke(chat, new object[] { player.HQ, allChat }); }
             catch { colour = Color.white; }
         }
-        ArcadeHud.QueueSubtitle(allChat ? name : "(ally) " + name, colour, body, false);
+        ArcadeHud.QueueSubtitle(allChat ? name : "(ally) " + name, colour, body, false, playerChat: true);
     }
 }
 
@@ -178,7 +181,7 @@ internal static partial class ArcadeHud
         internal string Speaker, Body;
         internal Color SpeakerColour;
         internal float Duration;
-        internal bool Mission;
+        internal bool Mission, PlayerChat;
         internal bool Voice;   // a WSO Yappinator voice line: lowest priority
     }
 
@@ -191,15 +194,15 @@ internal static partial class ArcadeHud
     private static Vector2 SubtitleBase = new(0f, -36f);   // set per style by ApplyStyleBases
     private static readonly Color Chevron = new(0.35f, 0.75f, 1f);
 
-    internal static bool MessagesActive => _root != null && _root.activeSelf
+    internal static bool MessagesActive => _root != null && _root.activeSelf && _builtStyle != HudStyle.Native
         && (!_plus || (PlusSubtitles != null && PlusSubtitles.Value));
 
-    internal static void QueueSubtitle(string speaker, Color colour, string body, bool mission)
+    internal static void QueueSubtitle(string speaker, Color colour, string body, bool mission, bool playerChat = false)
     {
         float chars = body.Length;
         var item = new Subtitle
         {
-            Speaker = speaker, SpeakerColour = colour, Body = body, Mission = mission,
+            Speaker = speaker, SpeakerColour = colour, Body = body, Mission = mission, PlayerChat = playerChat,
             Duration = mission ? Mathf.Clamp(2.5f + chars * 0.055f, 3f, 9f) : Mathf.Clamp(2f + chars * 0.05f, 2.5f, 7f),
         };
         if (mission)
@@ -319,6 +322,11 @@ internal static partial class ArcadeHud
             _subtitlePreview = false;
             if (_current != null) ShowSubtitleText(_current);
             else _subtitleGroup.alpha = 0f;
+        }
+        if (ArcadeMessages.Persistent)
+        {
+            SubtitleQueue.RemoveAll(s => s.PlayerChat);
+            if (_current?.PlayerChat == true) _current = null;
         }
         bool expired = _current == null || now - _currentShown > _current.Duration;
         // Dialogue may cut a chat line short (after a moment), as Ace Combat's radio does.
@@ -545,7 +553,7 @@ internal static partial class ArcadeHud
             return;
         }
         // Plus keeps the game's event feed even when its optional subtitles are enabled.
-        HideNativeLog(!_plus);
+        HideNativeLog(!_plus && !ArcadeMessages.Persistent);
         UpdateSubtitle();
         UpdateBanner();
         UpdateCallout();

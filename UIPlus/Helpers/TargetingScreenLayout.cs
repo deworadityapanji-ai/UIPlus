@@ -52,6 +52,17 @@ internal static class TargetingScreenLayout
         float height = width / aspect;
         return new TargetingScreenRect((frameWidth - width) * 0.5f, (frameHeight - height) * 0.5f, width, height);
     }
+    // The shape of a style's frame. It follows the feed, however wide: modded aircraft can have strip-shaped screens.
+    internal static float FrameAspect(float aspect) =>
+        float.IsNaN(aspect) || float.IsInfinity(aspect) || aspect <= 0f ? DefaultAspect : Clamp(aspect, 0.8f, 12f);
+
+    // A feed as tall as the space allows. One wider than widest keeps that width and gets shorter.
+    internal static void FitHeight(float height, float aspect, float widest, out float width, out float fittedHeight)
+    {
+        width = height * Math.Min(aspect, widest);
+        fittedHeight = width / aspect;
+    }
+
     private static float Clamp(float x, float min, float max) => Math.Max(min, Math.Min(max, x));
 }
 

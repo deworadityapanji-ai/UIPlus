@@ -35,7 +35,7 @@ internal sealed class LiveryPicker : MonoBehaviour
 
     private readonly List<int> _shown = new();
     private readonly List<(LiveryTab Tab, TMP_Text Label, RectTransform Rule)> _tabs = new();
-    private readonly RectTransform[] _headers = new RectTransform[3];
+    private readonly RectTransform[] _headers = new RectTransform[4];
     private readonly Vector3[] _corners = new Vector3[4];
     private AircraftSelectionMenu _menu;
     private Aircraft _preview;
@@ -45,6 +45,10 @@ internal sealed class LiveryPicker : MonoBehaviour
     private RectTransform _root, _panel, _content, _cursor, _selected, _empty, _viewport;
     private ScrollRect _scroll;
     private RectTransform[] _rows;
+    private WeaponStarGraphic[] _stars;
+    private List<string> _keys, _labels;
+    private HashSet<int> _favourites = new();
+    private bool _waitingForFavourites;
     private (string Key, LiveryTab Tab)[] _entries;
     private (LiveryKey Key, TMP_Dropdown.OptionData Option)[] _source;
     private TMP_Text _font;
@@ -145,7 +149,9 @@ internal sealed class LiveryPicker : MonoBehaviour
             _source[i] = (key, option);
         }
         float x = pad;
+        if (!stock.TryLiveries(out _keys, out _labels)) throw new InvalidOperationException("The stock livery list is empty.");
         AddTab(LiveryTab.All, options.Count, ref x);
+        AddTab(LiveryTab.Favourites, 0, ref x);
         int[] counts = LiveryPickerOptions.Counts(_entries);
         for (int i = 0; i < counts.Length; i++)
             if (counts[i] > 0) AddTab((LiveryTab)i, counts[i], ref x);
@@ -176,9 +182,9 @@ internal sealed class LiveryPicker : MonoBehaviour
         bar.sizeDelta = new Vector2(3f * s, 0f);
         _cursor = TitleMenuLayout.Paint("Cursor", _content, new Color(1f, 1f, 1f, 0.07f));
         StretchRow(_cursor, _rowHeight);
-        for (int i = 0; i < counts.Length; i++)
+        for (int i = 0; i < _headers.Length; i++)
         {
-            if (counts[i] == 0) continue;
+            if (i < counts.Length && counts[i] == 0) continue;
             string label = LiveryPickerOptions.Title((LiveryTab)i);
             var header = HangarUi.Label(label, _content, _font, 11f * s, TitleMenuLayout.Dim);
             header.fontStyle = FontStyles.Bold;
@@ -190,10 +196,12 @@ internal sealed class LiveryPicker : MonoBehaviour
             _headers[i] = header.rectTransform;
         }
         _rows = new RectTransform[options.Count];
+        _stars = new WeaponStarGraphic[options.Count];
         for (int i = 0; i < _rows.Length; i++) BuildRow(i, options[i].Label);
         _empty = HangarUi.Label("No liveries match", _viewport, _font, 15f * s, TitleMenuLayout.Dim).rectTransform;
         StretchRow(_empty, _rowHeight);
         _empty.GetComponent<TMP_Text>().alignment = TextAlignmentOptions.Midline;
+        LoadFavourites();
         Filter();
         FocusSearch();
     }
@@ -228,7 +236,7 @@ internal sealed class LiveryPicker : MonoBehaviour
 
     private void AddTab(LiveryTab tab, int count, ref float x)
     {
-        string caption = $"{LiveryPickerOptions.Title(tab)}  {count}";
+        string caption = count > 0 ? $"{LiveryPickerOptions.Title(tab)}  {count}" : LiveryPickerOptions.Title(tab);
         float s = _scale;
         var label = HangarUi.Label(caption, _panel, _font, 12f * s, TitleMenuLayout.Dim);
         label.alignment = TextAlignmentOptions.Midline;
@@ -263,11 +271,52 @@ internal sealed class LiveryPicker : MonoBehaviour
         };
         var label = HangarUi.Label(caption ?? "", row, _font, 15f * s, TitleMenuLayout.Bright);
         label.richText = false;
-        HangarUi.Stretch(label.rectTransform, 12f * s, 0f, 9f * s, 0f);
+        HangarUi.Stretch(label.rectTransform, 12f * s, 0f, 38f * s, 0f);
+        BuildStar(index, row);
         var hover = row.gameObject.AddComponent<RowHover>();
         hover.Picker = this;
         hover.Index = index;
         TopRule("Row rule", row, 10f * s, 4f * s, -_rowHeight, s, new Color(1f, 1f, 1f, 0.05f));
+    }
+
+    private void BuildStar(int index, RectTransform row)
+    {
+        float s = _scale;
+        var frame = TitleMenuLayout.Paint("Favourite", row, Color.clear);
+        var hit = frame.GetComponent<Image>();
+        hit.canvasRenderer.cullTransparentMesh = false;
+        var right = new Vector2(1f, 0.5f);
+        TitleMenu.Place(frame, right, right, new Vector2(-4f * s, 0f), new Vector2(30f, 34f) * s);
+        Button(frame, hit, () => Guard(() => ToggleFavourite(index)));
+        var star = HangarUi.Rect("Star", frame);
+        TitleMenu.Place(star, Vector2.one * 0.5f, Vector2.one * 0.5f, Vector2.zero, Vector2.one * (16f * s));
+        _stars[index] = star.gameObject.AddComponent<WeaponStarGraphic>();
+        _stars[index].color = _accent;
+        _stars[index].raycastTarget = false;
+    }
+
+    private void LoadFavourites()
+    {
+        _waitingForFavourites = !PresetStore.TryGet(out PresetFile file);
+        if (_waitingForFavourites) return;
+        file.Aircraft.TryGetValue(_stock.AircraftKey, out AircraftPresets group);
+        _favourites = LoadoutPresets.FavouriteLiveries(group?.Liveries, _keys, _labels);
+    }
+
+    private void ToggleFavourite(int index)
+    {
+        if (!StockIsActive) { Close(); return; }
+        string aircraft = _stock.AircraftKey;
+        if (PresetStore.Edit(file => LoadoutPresets.ToggleLivery(PresetStore.For(file, aircraft), index, _keys, _labels)))
+        {
+            // Keep the list still under the pointer; only the starred row moves to or from the top.
+            Vector2 offset = _content.anchoredPosition;
+            LoadFavourites();
+            Filter();
+            _content.anchoredPosition = new Vector2(0f, Mathf.Clamp(offset.y, 0f,
+                Mathf.Max(0f, _content.sizeDelta.y - _viewport.rect.height)));
+        }
+        FocusSearch();
     }
 
     private void SetTab(LiveryTab tab)
@@ -279,7 +328,7 @@ internal sealed class LiveryPicker : MonoBehaviour
 
     private void Filter()
     {
-        LiveryPickerOptions.Filter(_entries, _tab, LiveryPickerOptions.SearchKey(_search.text), _shown);
+        LiveryPickerOptions.Filter(_entries, _tab, LiveryPickerOptions.SearchKey(_search.text), _shown, _favourites);
         foreach (RectTransform row in _rows) row.gameObject.SetActive(false);
         foreach (RectTransform header in _headers)
             if (header != null) header.gameObject.SetActive(false);
@@ -288,7 +337,7 @@ internal sealed class LiveryPicker : MonoBehaviour
         LiveryTab previous = LiveryTab.All;
         foreach (int index in _shown)
         {
-            LiveryTab tab = _entries[index].Tab;
+            LiveryTab tab = _favourites.Contains(index) ? LiveryTab.Favourites : _entries[index].Tab;
             if (_tab == LiveryTab.All && tab != previous)
             {
                 PlaceRow(_headers[(int)tab], y);
@@ -303,6 +352,8 @@ internal sealed class LiveryPicker : MonoBehaviour
         _scroll.StopMovement();
         _content.anchoredPosition = Vector2.zero;
         _empty.gameObject.SetActive(_shown.Count == 0);
+        _empty.GetComponent<TMP_Text>().text = _tab == LiveryTab.Favourites && _favourites.Count == 0
+            ? "Click a livery's star to add it here" : "No liveries match";
         foreach (var (tab, label, rule) in _tabs)
         {
             label.color = tab == _tab ? TitleMenuLayout.Bright : TitleMenuLayout.Dim;
@@ -352,6 +403,12 @@ internal sealed class LiveryPicker : MonoBehaviour
     {
         int index = LiveryPickerOptions.StockIndex(_shown, _at);
         _cursor.gameObject.SetActive(index >= 0);
+        foreach (int row in _shown)
+        {
+            bool favourite = _favourites.Contains(row);
+            _stars[row].Filled = favourite;
+            _stars[row].enabled = favourite || row == index;
+        }
         if (index < 0) return;
         _cursor.anchoredPosition = _rows[index].anchoredPosition;
         if (!scroll) return;
@@ -379,6 +436,7 @@ internal sealed class LiveryPicker : MonoBehaviour
         {
             if (!StockIsActive || !HangarList.LiveryPicker.Value) { Close(); return; }
             if (_opened == Time.frameCount) return;
+            if (_waitingForFavourites && PresetStore.TryGet(out _)) { LoadFavourites(); Filter(); }
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 _escapeHeld = true;

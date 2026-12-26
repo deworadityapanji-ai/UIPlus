@@ -59,7 +59,7 @@ internal static class HudLayoutEditor
         "SPEED", "ALTITUDE", "WEAPON LIST", "STATUS TAGS", "GAUGE TRAY", "CAUTION / MISSILE", "PULL UP / STALL", "RWR",
         "SUBTITLE", "MISSION UPDATE", "THROTTLE / FUEL", "INSTRUMENT STRIP",
         "FACTION / ESCALATION", "DATA BLOCK", "WEAPON RING", "TARGETING SCREEN", "KILL FEED", "RWR ALERTS", "FUEL TAPE", "THROTTLE TAPE", "WEAPON WHEEL", "MISSILE ARCS",
-        "ENGINE", "AIRSPEED", "ATTITUDE", "ALTIMETER", "VERTICAL SPEED", "HEADING", "G METER", "AOA GAUGE", "STORES PLATE", "TACTICAL KILLS / SCORE", "TACTICAL OBJECTIVES", "TACTICAL EVENT BANNER", "TACTICAL TARGET CARD" };
+        "ENGINE", "AIRSPEED", "ATTITUDE", "ALTIMETER", "VERTICAL SPEED", "HEADING", "G METER", "AOA GAUGE", "STORES PLATE", "TACTICAL KILLS / SCORE", "TACTICAL OBJECTIVES", "TACTICAL EVENT BANNER", "TACTICAL TARGET CARD", "CHAT LOG", "Weapon range (large)" };
     private static Vector2 _dragStart;
     private static TargetingScreenRect _startFrame;
     private static bool _dragging, _resizing;
@@ -152,6 +152,7 @@ internal static class HudLayoutEditor
             return;
         }
         if (!IsOpen) return;
+        if (PhysicalEditor) Selection.RemoveAll(id => !Listed(id));
         if (!CanEdit || _inputBlocker == null)
         {
             Close(false);
@@ -259,12 +260,16 @@ internal static class HudLayoutEditor
                 Close(true);
                 break;
             case 2:
-                _xPercent = (float)Plugin.TargetingScreenXPercent.DefaultValue;
-                _yPercent = (float)Plugin.TargetingScreenYPercent.DefaultValue;
-                _widthPercent = (float)Plugin.TargetingScreenWidthPercent.DefaultValue;
+                if (!PhysicalEditor)
+                {
+                    _xPercent = (float)Plugin.TargetingScreenXPercent.DefaultValue;
+                    _yPercent = (float)Plugin.TargetingScreenYPercent.DefaultValue;
+                    _widthPercent = (float)Plugin.TargetingScreenWidthPercent.DefaultValue;
+                }
                 // Back to the active style's starting layout (not always zero: Arcade has its own).
                 for (int i = 1; i < HudElementPositions.Count; i++)
                 {
+                    if (!Listed(i)) continue;
                     bool valid = HudElementPositions.Valid(i);
                     _x[i] = valid ? (float)HudElementPositions.Entry(i, true).DefaultValue : 0f;
                     _y[i] = valid ? (float)HudElementPositions.Entry(i, false).DefaultValue : 0f;
@@ -311,8 +316,8 @@ internal static class HudLayoutEditor
             // With a live HUD the real widget is visible and moves with the drag, so only
             // outline it. Without one (main menu), fall back to the labelled placeholder.
             for (int id = HudElementPositions.LeftInstruments; id < HudElementPositions.Count; id++)
-                if (HudElementPositions.TryGetScreenRect(id, out Rect item)) Outline(item, _labels[id]);
-            if (HudElementPositions.TryGetScreenRect(HudElementPositions.Map, out _)) Outline(map, "MAP");
+                if (Listed(id) && HudElementPositions.TryGetScreenRect(id, out Rect item)) Outline(item, _labels[id]);
+            if (!PhysicalEditor && HudElementPositions.TryGetScreenRect(HudElementPositions.Map, out _)) Outline(map, "MAP");
             else if (LegacyTargeting)
             {
                 Fill(map, PanelColor);
@@ -320,7 +325,7 @@ internal static class HudLayoutEditor
                 GUI.Label(new Rect(map.x + 12f, map.y + 32f, map.width - 24f, 48f),
                     "  +  +  +\n  •     ▲     •");
             }
-            if (HudElementPositions.TryGetScreenRect(HudElementPositions.Weapon, out _)) Outline(weapons, "WEAPONS");
+            if (!PhysicalEditor && HudElementPositions.TryGetScreenRect(HudElementPositions.Weapon, out _)) Outline(weapons, "WEAPONS");
             else if (LegacyTargeting)
             {
                 Fill(weapons, PanelColor);
@@ -445,6 +450,7 @@ internal static class HudLayoutEditor
 
         GUILayout.Space(6f);
         HudStyle style = HudElementPositions.Style.Value;
+        if (PhysicalEditor) GUILayout.Label("The 3D HUD itself cannot be moved.", SmallLabel);
         GUILayout.Label("Elements: click a name to select it");
         _listScroll = GUILayout.BeginScrollView(_listScroll, GUILayout.Height(270f));
         for (int pass = 0; pass < 2; pass++)
@@ -453,7 +459,7 @@ internal static class HudLayoutEditor
             bool any = false;
             for (int id = 1; id < HudElementPositions.Count; id++)
             {
-                if (!HudElementPositions.Valid(id) || ElementLooks.IsExtra(style, id) != extras) continue;
+                if (!Listed(id) || !HudElementPositions.Valid(id) || ElementLooks.IsExtra(style, id) != extras) continue;
                 if (!any && extras) { GUILayout.Space(6f); GUILayout.Label("Extras from other styles", CentredLabel); }
                 any = true;
                 GUILayout.BeginHorizontal();
@@ -706,13 +712,18 @@ internal static class HudLayoutEditor
 
     // Native (and Plus) place the targeting screen with the old percentage box; the custom
     // styles place it themselves (its own TARGETING item), so the old box is not shown there.
+    private static bool PhysicalEditor => LegacyHudMode.Physical && HudElementPositions.Style.Value == HudStyle.Native
+        && HudViews.Current(SceneSingleton<CameraStateManager>.i) == HudCameraView.Cockpit;
+
+    private static bool Listed(int id) => !PhysicalEditor || id == HudElementPositions.ChatLog || id == HudElementPositions.LargeRange;
+
     private static bool LegacyTargeting =>
-        HudElementPositions.Style == null || HudElementPositions.Style.Value == HudStyle.Native
+        HudElementPositions.Style == null || (HudElementPositions.Style.Value == HudStyle.Native && !PhysicalEditor)
         || HudElementPositions.Style.Value == HudStyles.Plus;
 
     // A custom style shows only the items it actually uses; the placeholders are for Native.
     private static bool Shown(int id) =>
-        !_looks[id].Hidden && (LegacyTargeting || HudElementPositions.TryGetScreenRect(id, out _));
+        Listed(id) && !_looks[id].Hidden && (LegacyTargeting || HudElementPositions.TryGetScreenRect(id, out _));
 
     private static Rect GripRect(Rect panel)
     {

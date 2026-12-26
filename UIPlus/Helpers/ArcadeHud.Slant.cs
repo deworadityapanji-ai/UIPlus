@@ -21,7 +21,6 @@ internal static partial class ArcadeHud
 
     private static void ApplySlant()
     {
-        _builtSlant = WingmanSlant != null && WingmanSlant.Value;
         if (!_builtSlant) return;
         foreach (RectTransform group in new[] { _speed, _alt, _tacticalCounters, _tacticalObjectiveBlock, _tacticalBannerRect, TacticalExtraRect(HudElementPositions.TacticalTarget) })
             if (group != null)

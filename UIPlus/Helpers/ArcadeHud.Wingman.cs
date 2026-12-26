@@ -452,7 +452,7 @@ internal static partial class ArcadeHud
         TextAlignmentOptions align = leftOfAircraft ? TextAlignmentOptions.Right : TextAlignmentOptions.Left;
         RectTransform rect = Rect(name, _root.transform, new Vector2(0.5f, 0.5f), new Vector2(inner, 0.5f),
             leftOfAircraft ? SpeedBase : AltBase, new Vector2(200f, 96f));
-        rect.localRotation = Quaternion.Euler(0f, 0f, leftOfAircraft ? 7f : -7f);
+        rect.localRotation = Quaternion.Euler(0f, 0f, ElementLooks.ReadoutTilt(WingmanSlant?.Value == true, leftOfAircraft));
         TextMeshProUGUI title = Text("Label", rect, 20, align);
         title.text = label;
         title.characterSpacing = 4f;

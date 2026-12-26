@@ -59,3 +59,7 @@ Not redistributed — referenced at build time and expected to be present at run
 - [HarmonyX](https://github.com/BepInEx/HarmonyX) — MIT
 - Game assemblies from Nuclear Option (Shockfront Studios), referenced for compilation only and not
   included in this repository or in any release.
+
+## Hangar weapon dragging
+
+Weapon dragging between pylons, snapping, weapon counts and right-click clearing are adapted from code contributed to UI Plus by Rusty (o.o_rusty_o.o), under this project's MIT licence.

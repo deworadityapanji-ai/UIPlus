@@ -48,7 +48,8 @@ internal sealed class HangarList : MonoBehaviour
     internal static ConfigEntry<PylonLabelStyle> PylonLabels;
     internal static ConfigEntry<WeaponPickerStyle> PickerStyle;
     internal static ConfigEntry<string> FoldedRankGroups;
-    internal static ConfigEntry<bool> FixWeaponScrolling, WeaponPicker, LiveryPicker, Presets;
+    internal static ConfigEntry<bool> FixWeaponScrolling, WeaponPicker, LiveryPicker, Presets,
+        RandomFavouriteLivery, LiveryRandomButton, DragWeapons, SnapToPylon, WeaponCounts;
     internal static HangarList Current { get; private set; }
     internal static RectTransform PanelRect => Current != null ? (Current._view as CompactHangarGrid)?.PanelRect : null;
     private static CompactHangarGrid Grid => Current != null ? Current._view as CompactHangarGrid : null;
@@ -93,7 +94,7 @@ internal sealed class HangarList : MonoBehaviour
         WeaponSlots = config.Bind(HangarListOptions.Section, "WeaponSlots", PylonLayout.DefaultStyle,
             "Show stock weapon slots, aircraft pylon markers, or both. Markers only keeps the bar when the custom picker is off.");
         PylonLabels = config.Bind(HangarListOptions.Section, "PylonLabels", PylonLayout.DefaultLabelStyle,
-            "Place callouts close to their pylons or arrange them in columns beside the aircraft.");
+            "Place callouts close to their pylons, arrange them in columns beside the aircraft, or hide them and keep just the markers.");
         Presets = config.Bind(HangarListOptions.Section, "LoadoutPresets", true,
             "Save and apply personal loadout presets at airbases. Open aircraft selection to show the panel.");
         Style = config.Bind(HangarListOptions.Section, HangarListOptions.Key, HangarListOptions.DefaultStyle,
@@ -107,7 +108,17 @@ internal sealed class HangarList : MonoBehaviour
             "Open a searchable livery list at the airbase instead of the stock dropdown.");
         FixWeaponScrolling = config.Bind(HangarListOptions.Section, "FixWeaponListScrolling", true,
             "Let the wheel scroll open weapon lists and start their scrollbar at the top. Applies when the weapon list opens.");
-        if (Presets.Value || WeaponPicker.Value) PresetStore.Warm();
+        RandomFavouriteLivery = config.Bind(HangarListOptions.Section, "RandomFavouriteLivery", true,
+            "Start with a random one of your favourite liveries each time you select an aircraft. Does nothing for aircraft without favourites. Star liveries in the livery picker.");
+        LiveryRandomButton = config.Bind(HangarListOptions.Section, "LiveryRandomButton", true,
+            "Show a button beside the livery that picks another one at random: from your favourites when you have some, otherwise from all of them.");
+        DragWeapons = config.Bind(HangarListOptions.Section, "DragWeapons", true,
+            "Drag a weapon from one pylon marker to another to copy it. Right-click a marker to empty that pylon.");
+        SnapToPylon = config.Bind(HangarListOptions.Section, "SnapToPylon", true,
+            "While dragging, preview the weapon on the nearest pylon that takes it. If the same rack does not fit there, use the closest rack of the same weapon.");
+        WeaponCounts = config.Bind(HangarListOptions.Section, "PylonWeaponCounts", true,
+            "Show how many weapons each pylon marker carries.");
+        PresetStore.Warm();
     }
 
     internal static void StartFor(AircraftInventoryMenu inventory, Player player)
@@ -306,7 +317,7 @@ internal sealed class HangarList : MonoBehaviour
 
     // Only the Escape press the field consumed can outlive focus, since Rewired Pause may be held.
     internal static bool ConsumesEscape => global::UIPlus.Hangar.WeaponPicker.ConsumesEscape ||
-        global::UIPlus.Hangar.LiveryPicker.ConsumesEscape || LoadoutPresetPanel.ConsumesEscape || Typing || (Current != null && Current.SearchActive &&
+        global::UIPlus.Hangar.LiveryPicker.ConsumesEscape || LoadoutPresetPanel.ConsumesEscape || PylonMarkers.ConsumesEscape || Typing || (Current != null && Current.SearchActive &&
         Current._escapeHeld && Input.GetKey(KeyCode.Escape));
 
     internal void ClearEscape() => _escapeHeld = false;

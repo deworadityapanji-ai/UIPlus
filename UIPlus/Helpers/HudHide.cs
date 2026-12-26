@@ -52,7 +52,13 @@ internal static class HudHide
     // Late in the frame (after the game and UI Plus turned things on): keep everything off.
     internal static void Apply(bool stockHud)
     {
-        if (!HudViewPolicy.HideLegacyCanvases(Hidden, stockHud, GameUiHidden, LegacyHudMode.Required))
+        // PhysicalHUDRoot enables the camera again on each eligible cockpit LateUpdate.
+        if (LegacyHudMode.Physical && (Hidden || GameUiHidden))
+        {
+            var root = SceneSingleton<NuclearOption.PhysicalHUD.PhysicalHUDRoot>.i;
+            if (root != null && root.HUDOverlayCamera != null) root.HUDOverlayCamera.enabled = false;
+        }
+        if (!HudViewPolicy.HideLegacyCanvases(Hidden, stockHud, GameUiHidden, Plugin.IsActive))
         {
             if (Saved.Count != 0) Restore();
             return;

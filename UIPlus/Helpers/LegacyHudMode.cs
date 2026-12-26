@@ -1,3 +1,4 @@
+using System;
 using HarmonyLib;
 using NuclearOption.PhysicalHUD;
 
@@ -6,15 +7,15 @@ namespace UIPlus.Helpers;
 // HUDModeManager owns both renderers and all shared legacy visibility flags.
 internal static class LegacyHudMode
 {
-    private static bool _loggedOverride, _switching;
+    private static bool _switching;
     internal static bool Switching => _switching;
-    internal static bool Required => Plugin.IsActive &&
-        (HudElementPositions.Style?.Value != HudStyle.Native || Plugin.FlightHud?.Value == true ||
-         HudViews.Orbit?.Value == true || HudViews.HudView?.Value == true || HudLayoutEditor.IsOpen || HudHide.Hidden ||
-         Plugin.LeftInstruments?.Value != HudAttachment.Aircraft ||
-         Plugin.RightInstruments?.Value != HudAttachment.Aircraft ||
-         Plugin.Compass?.Value != HudAttachment.Aircraft || Plugin.Waterline?.Value != HudAttachment.Aircraft);
+    private static HudCameraView View => HudViews.Current(SceneSingleton<CameraStateManager>.i);
+    private static NativeCockpitHud? Desired => Plugin.IsActive
+        ? HudViewPolicy.DesiredMode(HudElementPositions.Style.Value, View, Plugin.FlightHud.Value,
+            HudViews.Orbit.Value, HudViews.Cockpit.Value, HudViews.HudView.Value, HudViews.CockpitMode.Value)
+        : null;
 
+    internal static bool Required => Desired == NativeCockpitHud.Flat;
     internal static bool Physical => SceneSingleton<HUDModeManager>.i != null &&
         SceneSingleton<HUDModeManager>.i.IsPhysical3D;
 
@@ -22,17 +23,51 @@ internal static class LegacyHudMode
     internal static void Dispose() => HUDModeManager.OnHUDModeChanged -= Changed;
     private static void Changed(HUDMode mode)
     {
-        Tick();
-        if (!Physical) HudElements.ShowAll();
+        if (mode == HUDMode.LegacyCanvas) HudElements.ShowAll();
+        NativeWeaponPanel.Sync();
     }
 
     internal static void Tick()
     {
         var manager = SceneSingleton<HUDModeManager>.i;
-        if (!Required || manager == null || manager.CurrentMode == HUDMode.LegacyCanvas) return;
+        if (_switching || manager == null || Desired is not NativeCockpitHud choice) return;
+        HUDMode mode = choice == NativeCockpitHud.Game3D ? HUDMode.Physical3D : HUDMode.LegacyCanvas;
+        if (manager.CurrentMode == mode) return;
         _switching = true;
-        try { manager.SetMode(HUDMode.LegacyCanvas); }
+        try { manager.SetMode(mode); }
         finally { _switching = false; }
+    }
+
+    [HarmonyPatch(typeof(PhysicalHUDAppManager), "OnUnitDisable")]
+    private static class PhysicalWeaponIndicatorCleanup
+    {
+        private static Action<PhysicalWeaponIndicator> _unsubscribe;
+        private static bool _loggedFailure;
+
+        private static void Prefix(PhysicalHUDAppManager __instance)
+        {
+            try
+            {
+                if (__instance == null || __instance.Apps == null) return;
+
+                // Unity skips OnDestroy for apps that have never been active.
+                foreach (var app in __instance.Apps)
+                {
+                    if (app is PhysicalWeaponIndicator indicator && indicator != null)
+                    {
+                        _unsubscribe ??= AccessTools.MethodDelegate<Action<PhysicalWeaponIndicator>>(
+                            AccessTools.Method(typeof(PhysicalWeaponIndicator), "Unsubscribe"));
+                        _unsubscribe(indicator);
+                    }
+                }
+            }
+            catch (Exception error)
+            {
+                if (_loggedFailure) return;
+                _loggedFailure = true;
+                Plugin.Logger?.LogWarning($"Physical HUD weapon indicator cleanup failed: {error.Message}");
+            }
+        }
     }
 
     // SetMode announces "HUD Mode: ..." in the chat; UI Plus's own switch stays silent.
@@ -43,18 +78,33 @@ internal static class LegacyHudMode
     }
 
     [HarmonyPatch(typeof(HUDModeManager), nameof(HUDModeManager.SetMode))]
-    private static class PreferLegacy
+    private static class PrepareSwitch
     {
         private static bool Prefix(HUDModeManager __instance, ref HUDMode newMode)
         {
-            if (!Required || newMode != HUDMode.Physical3D) return true;
-            newMode = HUDMode.LegacyCanvas;
-            if (!_loggedOverride)
+            // Mission exit can skip both OnUnitDisable and OnDestroy on inactive managers.
+            var handlers = AccessTools.Field(typeof(HUDModeManager), "OnHUDModeChanged")?.GetValue(null) as Action<HUDMode>;
+            if (handlers != null)
+                foreach (Action<HUDMode> handler in handlers.GetInvocationList())
+                    if (handler.Target is PhysicalHUDAppManager manager && manager == null)
+                        HUDModeManager.OnHUDModeChanged -= handler;
+
+            // Native follows the game: a mode chosen by the game (it has no menu setting for this in 0.35)
+            // or another mod becomes the cockpit choice. UI Plus's own switches don't count.
+            if (!_switching && Plugin.IsActive && HudElementPositions.Style.Value == HudStyle.Native)
+                HudViews.CockpitMode.Value = newMode == HUDMode.Physical3D ? NativeCockpitHud.Game3D : NativeCockpitHud.Flat;
+
+            if (Required && newMode == HUDMode.Physical3D) newMode = HUDMode.LegacyCanvas;
+            if (__instance.CurrentMode == newMode) return false;
+            HudBootAnimation.Cancel();
+            HudPresentation.Clear();
+            if (newMode == HUDMode.Physical3D)
             {
-                _loggedOverride = true;
-                Plugin.Logger.LogInfo("UI Plus requires the legacy HUD; keeping LegacyCanvas while its HUD features are enabled.");
+                // Undo HUD-view overrides while legacy Behaviour.enabled values can still be restored.
+                Patches.ChaseHud.UpdateHudViewOverrides(false);
+                HudElements.ShowAll();
             }
-            return __instance.CurrentMode != HUDMode.LegacyCanvas;
+            return true;
         }
     }
 }

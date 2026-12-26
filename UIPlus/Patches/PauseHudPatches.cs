@@ -31,7 +31,7 @@ internal static class PauseHudPatches
 
     private static bool BeforeHideHudClicked(LeaderboardMenu __instance)
     {
-        if (!LegacyHudMode.Required)
+        if (!Plugin.IsActive)
         {
             RefreshLabel(__instance);
             return true;
@@ -47,7 +47,7 @@ internal static class PauseHudPatches
     private static void RefreshLabel(LeaderboardMenu menu)
     {
         if (_labelField == null || menu == null) return;
-        if (!LegacyHudMode.Required)
+        if (!Plugin.IsActive)
         {
             if (_overriddenLabel != null) _overriddenLabel.text = _vanillaText;
             _overriddenLabel = null;

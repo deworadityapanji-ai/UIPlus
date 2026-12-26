@@ -94,6 +94,7 @@ internal static partial class ElementLooks
 
     internal static string SkinNote(int id, int skin) => (id, skin) switch
     {
+        (HudElementPositions.LargeRange, _) => "Replaces this style's built-in weapon range while visible.",
         (HudElementPositions.Strip, 0) => "Grey instrument panel with a frame and corner screws.",
         (HudElementPositions.Strip, 1) => "Show the instruments on their own.",
         (HudElementPositions.AnalogAttitude, 0) => "The horizon stays level and moves only with pitch; the aircraft symbol banks with you, as on Russian instruments.",

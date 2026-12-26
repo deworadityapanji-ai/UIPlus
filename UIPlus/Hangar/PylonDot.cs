@@ -10,6 +10,7 @@ internal sealed class PylonDot : MaskableGraphic
     private PylonState _state;
     private Color _accent;
     private bool _hot;
+    private Color? _drop;
 
     private static Vector2[] MakeCircle()
     {
@@ -22,12 +23,13 @@ internal sealed class PylonDot : MaskableGraphic
         return points;
     }
 
-    internal void SetAppearance(PylonState state, bool hot, Color accent)
+    internal void SetAppearance(PylonState state, bool hot, Color accent, Color? drop = null)
     {
-        if (_state == state && _hot == hot && _accent == accent) return;
+        if (_state == state && _hot == hot && _accent == accent && _drop == drop) return;
         _state = state;
         _hot = hot;
         _accent = accent;
+        _drop = drop;
         SetVerticesDirty();
     }
 
@@ -38,9 +40,11 @@ internal sealed class PylonDot : MaskableGraphic
         float unit = Mathf.Min(rect.width, rect.height) / 26f;
         Vector2 center = rect.center;
         float radius = (_hot ? 10.5f : 9f) * unit;
-        Color ring = _state == PylonState.Blocked ? new Color(0.80f, 0.37f, 0.36f) :
+        Color ring = _drop ?? (_state == PylonState.Blocked ? new Color(0.80f, 0.37f, 0.36f) :
             _hot ? Color.white : _state == PylonState.Loaded ? new Color(0.78f, 0.88f, 0.84f) :
-                new Color(0.62f, 0.66f, 0.69f);
+                new Color(0.62f, 0.66f, 0.69f));
+        bool filled = _state == PylonState.Loaded || (_drop != null && _hot);
+        Color centreColour = _drop ?? _accent;
         for (int i = 0; i < Segments; i++)
         {
             Vector2 at = Circle[i];
@@ -50,12 +54,12 @@ internal sealed class PylonDot : MaskableGraphic
             mesh.AddTriangle(first, next, first + 1);
             mesh.AddTriangle(next, next + 1, first + 1);
         }
-        if (_state == PylonState.Loaded)
+        if (filled)
         {
             int baseIndex = mesh.currentVertCount;
-            mesh.AddVert(center, _accent, Vector2.zero);
+            mesh.AddVert(center, centreColour, Vector2.zero);
             for (int i = 0; i < Segments; i++)
-                mesh.AddVert(center + Circle[i] * (3.5f * unit), _accent, Vector2.zero);
+                mesh.AddVert(center + Circle[i] * (3.5f * unit), centreColour, Vector2.zero);
             for (int i = 0; i < Segments; i++)
                 mesh.AddTriangle(baseIndex, baseIndex + 1 + i, baseIndex + 1 + (i + 1) % Segments);
         }

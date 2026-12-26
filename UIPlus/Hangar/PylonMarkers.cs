@@ -32,17 +32,23 @@ internal sealed partial class PylonMarkers : MonoBehaviour
         internal PylonSide Side;
         internal PylonLayout.Box NearBox;
         internal bool NearPlaced;
+        internal PylonLayout.Box Drawn;
+        internal bool ShownAtDrag;
     }
 
     private sealed class Marker
     {
         internal Slot Slot;
+        internal Hardpoint Hardpoint;
         internal Transform World;
         internal PylonDot Dot;
         internal Vector2 Point;
+        internal TMP_Text Count;
+        internal int Shown;
+        internal float CountScale;
     }
 
-    private sealed class Pointer : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler
+    private class Pointer : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler
     {
         internal PylonMarkers View;
         internal Slot Slot;
@@ -60,9 +66,21 @@ internal sealed partial class PylonMarkers : MonoBehaviour
 
         public void OnPointerClick(PointerEventData data)
         {
-            if (!IsBar && View != null && data.button == PointerEventData.InputButton.Left)
-                View.Open(Slot, data.position);
+            if (IsBar || View == null || data.dragging) return;
+            if (data.button == PointerEventData.InputButton.Left) View.Open(Slot, data.position);
+            else if (data.button == PointerEventData.InputButton.Right) View.Clear(Slot);
         }
+    }
+
+    // Markers and callouts. The bar's own entries stay plain so they never take a drag from the game.
+    private sealed class DragPointer : Pointer, IBeginDragHandler, IDragHandler
+    {
+        internal Hardpoint Point;
+        public void OnBeginDrag(PointerEventData data)
+        {
+            if (View != null) View.BeginDrag(Slot, Point, data);
+        }
+        public void OnDrag(PointerEventData data) { }
     }
 
     private static readonly FieldInfo Info = AccessTools.Field(typeof(AircraftSelectionMenu), "infoPanel");
@@ -184,8 +202,8 @@ internal sealed partial class PylonMarkers : MonoBehaviour
                     if (hardpoint?.transform == null) continue;
                     var dot = HangarUi.Rect("Hardpoint", _root).gameObject.AddComponent<PylonDot>();
                     dot.raycastTarget = true;
-                    MakePointer(dot.gameObject, slot);
-                    _markers.Add(new Marker { Slot = slot, World = hardpoint.transform, Dot = dot });
+                    ((DragPointer)MakePointer(dot.gameObject, slot)).Point = hardpoint;
+                    _markers.Add(new Marker { Slot = slot, Hardpoint = hardpoint, World = hardpoint.transform, Dot = dot });
                     hasMarker = true;
                 }
             _complete &= hasMarker && slot.Dropdown != null;
@@ -232,14 +250,14 @@ internal sealed partial class PylonMarkers : MonoBehaviour
 
     private Pointer MakePointer(GameObject target, Slot slot, bool bar = false)
     {
-        var pointer = target.AddComponent<Pointer>();
+        Pointer pointer = bar ? target.AddComponent<Pointer>() : target.AddComponent<DragPointer>();
         pointer.View = this;
         pointer.Slot = slot;
         pointer.IsBar = bar;
         return pointer;
     }
 
-    private void Changed() => _dirty = true;
+    private void Changed() => _dirty = _recheck = true;
 
     private void LateUpdate()
     {
@@ -287,14 +305,16 @@ internal sealed partial class PylonMarkers : MonoBehaviour
         if (!input || _pointer == null || !_pointer.isActiveAndEnabled || (only && _pointer.IsBar)) _pointer = null;
 
         RefreshSlots();
-        Slot hovered = _pointer != null ? _slots[_pointer.Slot.Owner] : null;
+        _scale = Mathf.Max(0.01f, _root.rect.height / 1080f);
+        TickDrag(camera, popup);
+        Slot hovered = Dragging ? _over >= 0 ? _slots[_over] : _dragged :
+            _pointer != null ? _slots[_pointer.Slot.Owner] : null;
         if (_hoverInfo != hovered)
         {
             if (input && hovered != null) WeaponPicker.NotifyHover(hovered.Selector, hovered.Mount);
             else if (input && _hoverInfo != null) WeaponPicker.NotifyHover(_hoverInfo.Selector, null);
             _hoverInfo = hovered;
         }
-        _scale = Mathf.Max(0.01f, _root.rect.height / 1080f);
         _obstacles.Clear();
         AddObstacle(_top);
         AddObstacle(_bottom);
@@ -314,25 +334,43 @@ internal sealed partial class PylonMarkers : MonoBehaviour
         foreach (Marker marker in _markers)
         {
             Slot own = marker.Slot, owner = _slots[own.Owner];
-            bool visible = (!popup || owner.Selector == editing) && marker.World != null &&
+            bool visible = ShowWhileDragging(owner) && (!popup || owner.Selector == editing) && marker.World != null &&
                 Project(camera, marker.World.position, out marker.Point) && !BehindControls(marker.Point);
             SetActive(marker.Dot.rectTransform, visible);
             if (!visible) continue;
             var state = owner.State == PylonState.Blocked ? owner.State : own.State;
-            marker.Dot.SetAppearance(state, owner == hovered || owner.Selector == editing, _accent);
+            marker.Dot.SetAppearance(state, owner == hovered || owner.Selector == editing, _accent,
+                DropColour(owner));
+            DrawCount(marker);
             Place(marker.Dot.rectTransform, marker.Point, markerSize, Middle);
             if (owner.Anchor == null || (owner.Anchor.Slot != owner && own == owner))
                 owner.Anchor = marker;
         }
-        bool near = HangarList.PylonLabels.Value == PylonLabelStyle.NearPylons;
+        PylonLabelStyle labels = HangarList.PylonLabels.Value;
+        bool near = labels == PylonLabelStyle.NearPylons;
         foreach (Slot slot in _slots)
         {
-            if (slot.Anchor == null) { SetPlate(slot, false); slot.NearPlaced = false; continue; }
+            if (slot.Anchor == null || labels == PylonLabelStyle.Hidden)
+            {
+                SetPlate(slot, false);
+                slot.NearPlaced = false;
+                slot.Anchor = null;
+                continue;
+            }
+            if (Dragging)
+            {
+                // Labels stay put while others are hidden, so the one being aimed at does not move away.
+                SetPlate(slot, slot.ShownAtDrag);
+                if (slot.ShownAtDrag)
+                    DrawPlate(slot, slot.Drawn.X, slot.Drawn.Y, slot.Drawn.Width, slot.Drawn.Height, hovered, editing);
+                continue;
+            }
             if (near) continue;
             slot.NearPlaced = false;
             var column = PylonLayout.IsLeft(slot.Anchor.Point.x, centre.x) ? _leftColumn : _rightColumn;
             column.Add(slot);
         }
+        if (Dragging) return;
         var safe = SafeArea();
         if (near) PlaceNear(safe, centre, hovered, editing);
         else
@@ -457,6 +495,7 @@ internal sealed partial class PylonMarkers : MonoBehaviour
     private void DrawPlate(Slot slot, float x, float y, float width, float height, Slot hovered, WeaponSelector editing)
     {
         float s = _scale;
+        slot.Drawn = new PylonLayout.Box(x, y, width, height);
         Place(slot.Plate, new Vector2(x, y), new Vector2(width, height), Vector2.zero);
         SetActive(slot.Stripe, slot == hovered || slot.Selector == editing);
         if (slot.LabelScale != s || slot.LabelHeight != height)
@@ -624,6 +663,7 @@ internal sealed partial class PylonMarkers : MonoBehaviour
 
     private void Suspend()
     {
+        CancelDrag();
         SetActive(_root, false);
         HideBar(false);
         foreach (Slot slot in _slots)
@@ -654,6 +694,9 @@ internal sealed partial class PylonMarkers : MonoBehaviour
         _markers.Clear();
         if (_root != null) Destroy(_root.gameObject);
         _root = null;
+        _receiver = null;
+        _caption = null;
+        _captionText = null;
     }
 
     private void Fail(Exception error)

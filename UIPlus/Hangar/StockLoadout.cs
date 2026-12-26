@@ -84,6 +84,14 @@ internal sealed class StockLoadout
         return type + ":" + (string.IsNullOrEmpty(name) ? index.ToString(CultureInfo.InvariantCulture) : name);
     }
 
+    internal bool TryLiveries(out List<string> keys, out List<string> labels)
+    {
+        var liveries = Liveries;
+        keys = liveries?.ConvertAll(l => LiveryId(l.Key));
+        labels = liveries?.ConvertAll(l => l.Label);
+        return liveries != null && liveries.Count > 0;
+    }
+
     internal PresetData Capture()
     {
         var slots = Slots;

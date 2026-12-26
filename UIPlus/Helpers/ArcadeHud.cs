@@ -102,36 +102,36 @@ internal static partial class ArcadeHud
     {
         HudSwitchFrames.Path("ArcadeHud.Tick");
         FlightHud hud = SceneSingleton<FlightHud>.i;
-        bool want = Plugin.IsActive && !HudHide.Hidden && HudViews.Showing(cam)
-            && CustomHudActive && hud != null && !DynamicMap.mapMaximized
-            && cam.followingUnit is Aircraft;
+        bool eligible = Plugin.IsActive && !HudHide.Hidden && !HudHide.GameUiHidden && hud != null
+            && !DynamicMap.mapMaximized && cam != null && cam.followingUnit is Aircraft;
+        bool nativeRange = eligible && HudElementPositions.Style.Value == HudStyle.Native &&
+            (HudViews.Showing(cam) || (LegacyHudMode.Physical && HudViews.Current(cam) == HudCameraView.Cockpit
+                && HudViews.Cockpit.Value)) && !ElementLooks.Get(HudElementPositions.LargeRange).Hidden;
+        bool want = eligible && (nativeRange || CustomHudActive);
         Canvas flightCanvas = want ? FlightCanvas(hud) : null;
+        if (nativeRange && flightCanvas != null && (LegacyHudMode.Physical || flightCanvas.gameObject.activeInHierarchy))
+        {
+            var followed = (Aircraft)cam.followingUnit;
+            if (_root == null || _builtStyle != HudStyle.Native || _aircraft != followed)
+            {
+                ReleaseOverlay();
+                Build(flightCanvas, hud, followed);
+            }
+            _root.SetActive(true);
+            UpdateLargeRange(followed);
+            HideNativeRange(LargeRangeVisible);
+            return;
+        }
         if (!want || flightCanvas == null || !flightCanvas.gameObject.activeInHierarchy)
         {
-            // This overlay has its own canvas, so it uses the same view and visibility gates.
-            if (_root != null) _root.SetActive(false);
-            RestoreTacticalMap();
-            RestoreTacticalFunds();
-            RestoreSkinnedKillPopup();
-            _capSupply = null;
-            MapDock = Vector2.zero;
-            HideNativeRange(false);
-            PlaceWeaponWheel(false);
-            SyncNeutralQolFuel(false);
-            HideNativeWeaponPanel(false);
-            HideExtras(false);
-            PusherStockHud.Restore();
-            ReturnVectorGauges();
-            ReleaseSilhouette();
-            ReleaseDamageVisible();
-            HideNativeLog(false);
+            ReleaseOverlay();
             return;
         }
         var aircraft = (Aircraft)cam.followingUnit;
         if (_root == null || _aircraft != aircraft || _builtStyle != HudElementPositions.Style.Value
             || (!_plus && _hasPusher != PusherAircraft.HasPusher(aircraft))
             || (!_plus && _builtCapacitorBar != (WantCapacitorBar || _tactical))
-            || (_wingman && _builtSlant != (WingmanSlant != null && WingmanSlant.Value))
+            || ((_wingman || _builtStyle == HudStyle.Arcade) && _builtSlant != (WingmanSlant != null && WingmanSlant.Value))
             || (!_plus && !_tactical && (_builtTacticalCompass != TacticalCompassSelected || _builtTacticalMap != TacticalMapSelected))
             || (!_plus && _builtBannerSkin != ElementLooks.SkinOf(BannerItem))
             || ((_wingman || _builtStyle == HudStyle.Arcade)
@@ -152,6 +152,7 @@ internal static partial class ArcadeHud
         if (_plus) PusherStockHud.Restore();
         else PusherStockHud.Sync(aircraft, _hasPusher, hud.GetHUDCenter(), flightCanvas, cam.mainCamera);
         if (_plus) { MapDock = Vector2.zero; HideNativeRange(false); PlaceWeaponWheel(false); TickPlus(aircraft); return; }
+        UpdateLargeRange(aircraft);
         SyncNeutralQolFuel(_thunder);
         HideNativeWeaponPanel(true);
         if (HiddenExtras.Count == 0) HideExtras(true);
@@ -184,6 +185,27 @@ internal static partial class ArcadeHud
         _aircraft != null && cam != null && cam.followingUnit == _aircraft &&
         HudElementPositions.Style.Value == _builtStyle;
 
+    private static void ReleaseOverlay()
+    {
+        // This overlay has its own canvas, so it uses the same view and visibility gates.
+        if (_root != null) _root.SetActive(false);
+        RestoreTacticalMap();
+        RestoreTacticalFunds();
+        RestoreSkinnedKillPopup();
+        _capSupply = null;
+        MapDock = Vector2.zero;
+        HideNativeRange(false);
+        PlaceWeaponWheel(false);
+        SyncNeutralQolFuel(false);
+        HideNativeWeaponPanel(false);
+        HideExtras(false);
+        PusherStockHud.Restore();
+        ReturnVectorGauges();
+        ReleaseSilhouette();
+        ReleaseDamageVisible();
+        HideNativeLog(false);
+    }
+
     private static FieldInfo _canvasField;
     private static Canvas FlightCanvas(FlightHud hud)
     {
@@ -214,6 +236,7 @@ internal static partial class ArcadeHud
 
     internal static void Dispose()
     {
+        ReleaseChat();
         ResetTacticalPresentation();
         HideNativeWeaponPanel(false);
         HideExtras(false);
@@ -243,7 +266,7 @@ internal static partial class ArcadeHud
         ReleaseDamageVisible();
         HideExtras(false);
         ReturnVectorGauges();
-        if (_root != null) Object.Destroy(_root);
+        if (_root != null) { _root.SetActive(false); Object.Destroy(_root); }
         Rows.Clear();
         _nextSlow = 0f;
         _aircraft = aircraft;
@@ -286,6 +309,11 @@ internal static partial class ArcadeHud
         _tactical = _builtStyle == HudStyle.Tactical;
         if (_tactical) Green = Color.white;
         _plus = _builtStyle == HudStyles.Plus;
+        if (_builtStyle == HudStyle.Native)
+        {
+            _largeRange = null;
+            return;
+        }
         _hasPusher = PusherAircraft.HasPusher(aircraft);
         _pusherFill = _pusherNeedle = null;
         _pusherInk = null;
@@ -295,6 +323,7 @@ internal static partial class ArcadeHud
         _starMarker = null;
         _tgtPanel = null;
         _killFeed = null;
+        _largeRange = null;
         _rangeScale = null;
         _wingDivider = null;
         _dataBlock = _topBar = null;
@@ -444,6 +473,7 @@ internal static partial class ArcadeHud
                 VectorBase, new Vector2(140f, 110f));
         if (_tactical) FinishTactical();
         else BuildTacticalParts();
+        _builtSlant = WingmanSlant?.Value == true;
         if (_wingman) ApplySlant();
     }
 
@@ -2030,7 +2060,9 @@ internal static partial class ArcadeHud
     internal static bool TryGetRect(int id, out Rect rect)
     {
         rect = default;
-        RectTransform target = id >= HudElementPositions.TacticalCounters ? TacticalExtraRect(id)
+        RectTransform target = id == HudElementPositions.ChatLog ? _chatBox
+            : id == HudElementPositions.LargeRange ? _largeRange
+            : id >= HudElementPositions.TacticalCounters ? TacticalExtraRect(id)
             : _builtTacticalCompass && id == HudElementPositions.Compass ? _tacticalCompass : id == SpeedBlock ? _speed : id == AltBlock ? _alt : id == WeaponList ? _list
             : id == StatusRow ? _status
             : id == VectorGauges ? (BorrowedGauges.Count > 0 ? _vector : null)
@@ -2052,7 +2084,7 @@ internal static partial class ArcadeHud
             : id == SubtitleItem && _subtitleGroup != null && _subtitleGroup.alpha > 0.01f ? _subtitle
             : id == BannerItem && _bannerGroup != null && _bannerGroup.alpha > 0.01f ? _banner
             : null;
-        if (target == null || _root == null || !target.gameObject.activeInHierarchy) return false;
+        if (target == null || !target.gameObject.activeInHierarchy) return false;
         var corners = new Vector3[4];
         target.GetWorldCorners(corners);
         rect = HudElementPositions.ToGui(corners);
