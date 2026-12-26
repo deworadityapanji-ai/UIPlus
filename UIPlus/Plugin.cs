@@ -29,6 +29,7 @@ public class Plugin : BaseUnityPlugin
 
     public static ConfigEntry<bool> FlightHud;
     internal static ConfigEntry<bool> HoverDriftIndicator;
+    internal static ConfigEntry<bool> TargetNameLabel;
     public static ConfigEntry<bool> Map;
     public static ConfigEntry<bool> PitchLadder;
     public static ConfigEntry<HudAttachment> Waterline;
@@ -87,6 +88,8 @@ public class Plugin : BaseUnityPlugin
 
         KillCallouts = Config.Bind("HUD Layout", "KillCallouts", true,
             "Arcade HUD style: show DESTROYED for your kills, HIT when your missile damages its target, MISS when it does not. Needs ArcadeCam, which judges the hits.");
+        TargetNameLabel = Config.Bind("HUD Layout", "TargetNameLabel", true,
+            "Show the name of the target you would select next under the targeting diamond.");
         HoverDriftIndicator = Config.Bind("HUD Layout", "HoverDriftIndicator", true,
             "Show the game's hover drift indicator in replacement HUD styles.");
         Integrations.Bind(Config);
