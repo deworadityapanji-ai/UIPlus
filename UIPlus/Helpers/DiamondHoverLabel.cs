@@ -11,6 +11,7 @@ namespace UIPlus.Helpers;
 
 // Displays the name of the highest-priority unselected target currently inside the center
 // target designator diamond's 100 px selection radius (matching CombatHUD.TargetSelect(false)).
+// Flat HUD only: the game's 3D cockpit HUD keeps its unit markers elsewhere.
 internal static class DiamondHoverLabel
 {
     private const float SelectRadius = 100f;
@@ -23,12 +24,11 @@ internal static class DiamondHoverLabel
     private static TextMeshProUGUI _label;
     private static Transform _labelParent;
     private static Unit _lastUnit;
-    private static string _lastText;
 
     internal static void Tick()
     {
         CombatHUD hud = SceneSingleton<CombatHUD>.i;
-        if (!Plugin.IsActive || DynamicMap.mapMaximized || BootHandler.IsBooting
+        if (!Plugin.IsActive || !Plugin.TargetNameLabel.Value || DynamicMap.mapMaximized || BootHandler.IsBooting
             || hud == null || hud.aircraft == null || hud.targetDesignator == null
             || !hud.targetDesignator.enabled || !hud.targetDesignator.gameObject.activeInHierarchy)
         {
@@ -49,16 +49,14 @@ internal static class DiamondHoverLabel
         if (_lastUnit != best)
         {
             _lastUnit = best;
-            _lastText = FormatTargetName(best);
-            _label.text = _lastText;
+            _label.text = FormatTargetName(best);
         }
 
         float size = Mathf.Clamp(PlayerSettings.overlayTextSize > 0f ? PlayerSettings.overlayTextSize : 14f, 12f, 24f);
         if (!Mathf.Approximately(_label.fontSize, size))
             _label.fontSize = size;
 
-        Color color = ThemeManager.Active != null ? ThemeManager.Active.ColorTheme.HudUnitSelected : Color.green;
-        _label.color = color;
+        _label.color = ThemeManager.Active != null ? ThemeManager.Active.ColorTheme.HudUnitSelected : Color.green;
 
         RectTransform rt = _label.rectTransform;
         rt.position = new Vector3(desigPos.x, desigPos.y - 36f, 0f);
@@ -73,7 +71,6 @@ internal static class DiamondHoverLabel
         _label = null;
         _labelParent = null;
         _lastUnit = null;
-        _lastText = null;
     }
 
     private static void Hide()
@@ -102,12 +99,10 @@ internal static class DiamondHoverLabel
 
         TMP_FontAsset font = TMP_Settings.defaultFontAsset;
         TextMeshProUGUI existing = parent.GetComponentInChildren<TextMeshProUGUI>(true);
-        if (existing != null)
-        {
-            if (existing.font != null) font = existing.font;
-            if (existing.fontSharedMaterial != null) _label.fontSharedMaterial = existing.fontSharedMaterial;
-        }
+        if (existing != null && existing.font != null) font = existing.font;
         if (font != null) _label.font = font;
+        // After the font: setting that puts the font's default material back.
+        if (existing != null && existing.fontSharedMaterial != null) _label.fontSharedMaterial = existing.fontSharedMaterial;
 
         RectTransform rt = _label.rectTransform;
         rt.sizeDelta = new Vector2(360f, 32f);
@@ -144,7 +139,11 @@ internal static class DiamondHoverLabel
             float sqDist = dx * dx + dy * dy;
             if (sqDist > SelectRadiusSq) continue;
 
-            float priority = AssessPriority(aircraft, hq, station, unit, sqDist);
+            // Datalink position only: a unit the faction lost track of gives nothing away here.
+            if (hq == null || !hq.TryGetKnownPosition(unit, out GlobalPosition known)) continue;
+
+            float worldDist = FastMath.Distance(aircraft.GlobalPosition(), known);
+            float priority = AssessPriority(aircraft, hq, station, unit, worldDist, sqDist);
             if (priority > bestPriority)
             {
                 bestPriority = priority;
@@ -155,12 +154,9 @@ internal static class DiamondHoverLabel
         return bestUnit;
     }
 
-    private static float AssessPriority(Aircraft aircraft, FactionHQ hq, WeaponStation station, Unit unit, float sqScreenDist)
+    private static float AssessPriority(Aircraft aircraft, FactionHQ hq, WeaponStation station, Unit unit,
+        float worldDist, float sqScreenDist)
     {
-        TrackingInfo tracking = hq?.GetTrackingData(unit.persistentID);
-        float worldDist = tracking != null
-            ? FastMath.Distance(aircraft.GlobalPosition(), tracking.GetPosition())
-            : Vector3.Distance(aircraft.transform.position, unit.transform.position);
         float denom = Mathf.Max(worldDist, 1f) * Mathf.Max(sqScreenDist, 1f);
 
         if (unit.NetworkHQ == hq || unit.NetworkHQ == null || station == null || unit.definition == null)

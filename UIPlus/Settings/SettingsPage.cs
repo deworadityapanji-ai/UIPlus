@@ -50,6 +50,7 @@ internal sealed class SettingsPage : MonoBehaviour
         ("HUD Layout", "KillFeedIntercepts", "Show intercepted munitions"),
         ("HUD Layout", "KillFeedPlayers", "Show players joining/leaving"),
         ("HUD Layout", "WeaponPopup", "Weapon pop-up"),
+        ("HUD Layout", "TargetNameLabel", "Target name under the diamond"),
         ("HUD Layout", "HoverDriftIndicator", "Hover drift indicator"),
         ("HUD Layout", "CapacitorDisplay", "Capacitor display"),
         ("Targeting Screen", "TargetingScreenEnabled", "Targeting screen"),

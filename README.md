@@ -48,6 +48,8 @@ In 3D the layout editor offers only **Chat log** and **Weapon range (large)**. B
 On the **Wingman** weapon star, **LINK** and **AUTO** appear when the loaded gun or turret stations support them and there is room. The vanilla **Link Guns** and **Toggle Turret Control** keybinds always work.
 
 Aircraft with a reversible pusher, such as the Ibis, show forward, idle, and reverse pusher throttle in the custom HUD styles. Native and Plus use the stock pusher gauge with the right camera-attached instruments.
+**Target name under the diamond** shows which target you would select next, before you press the button. It is on by default and can be toggled under **UI PLUS → HUD ELEMENTS**. It uses only what your side's datalink knows and works with the flat HUD. By [oguzdeler](https://github.com/oguzdeler).
+
 **Hover drift indicator** is on by default and can be toggled under **UI PLUS → HUD ELEMENTS** for the replacement HUD styles.
 
 | Arcade | Wingman |
