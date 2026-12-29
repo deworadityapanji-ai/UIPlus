@@ -136,6 +136,20 @@ internal static class ChaseHud
         [HarmonyPostfix, HarmonyPriority(Priority.Last)]
         static void Postfix()
         {
+            // The game switches to the cockpit halfway through spawning the player's aircraft, before it
+            // fills the fuel tanks. An error here must not stop the rest of the spawn.
+            try { AfterSwitch(); }
+            catch (Exception error)
+            {
+                if (!_logged) Plugin.Logger.LogError($"HUD update after a camera switch failed: {error}");
+                _logged = true;
+            }
+        }
+
+        private static bool _logged;
+
+        private static void AfterSwitch()
+        {
             LegacyHudMode.Tick();
             var cam = SceneSingleton<CameraStateManager>.i;
             // Orbit EnterState disables the flight canvas even on a switch after UpdateState.

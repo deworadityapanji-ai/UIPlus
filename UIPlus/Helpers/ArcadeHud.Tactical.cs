@@ -16,8 +16,13 @@ internal static partial class ArcadeHud
     private static readonly Color TacticalDanger = new Color32(255, 91, 78, 255);
     private static readonly Vector2 TacticalTopLeft = new(0f, 1f);
     private static readonly Vector2 TacticalTop = new(0.5f, 1f);
-    private static readonly Vector2 TacticalStatusBase = new(0f, 55f);
+    private const float TacticalRow = 20f;
+    // The PROP row lifts everything above it by one row.
+    private static float TacticalLift => _hasPusher ? TacticalRow : 0f;
+    private static Vector2 TacticalStatusBase => new(0f, 55f + TacticalLift);
     private static readonly Vector2 TacticalTrayBase = new(484f, 95f);
+    private static readonly Vector2 TacticalTuckBase = new(307f, 72f);
+    private const float TacticalTuckScale = 0.72f;
     private static readonly List<(RectTransform Mark, TextMeshProUGUI Label)> TacticalTicks = new();
     private static readonly List<Image> TacticalHealth = new();
     private static readonly List<UnitPart> TacticalParts = new();
@@ -141,7 +146,7 @@ internal static partial class ArcadeHud
         TacticalParts.Clear();
         TacticalParts.AddRange(_aircraft.GetAllParts());
         TacticalHealth.Clear();
-        _speed = Rect("Aircraft", _root.transform, Vector2.zero, Vector2.zero, SpeedBase, new Vector2(478f, 198f));
+        _speed = Rect("Aircraft", _root.transform, Vector2.zero, Vector2.zero, SpeedBase, new Vector2(478f, 198f + TacticalLift));
         _tacticalName = TacticalLabel("AircraftName", _speed, 17f, 0f, 0f, 450f, 24f);
         _tacticalName.richText = false;
         for (int i = 0; i < 12; i++)
@@ -158,8 +163,9 @@ internal static partial class ArcadeHud
         _altValue = TacticalLabel("Altitude", _alt, 37f, 0f, -57f, 176f, 39f);
         _speedExtra = TacticalLabel("Flight", _speed, 12f, 0f, -99f, 348f, 16f);
         _altExtra = TacticalLabel("RadarClimb", _speed, 12f, 0f, -110f, 348f, 16f);
-        _fuel = TacticalGauge("FUEL", 21f);
-        _throttle = TacticalGauge("THR", 1f);
+        _fuel = TacticalGauge("FUEL", 21f + TacticalLift);
+        _throttle = TacticalGauge("THR", 1f + TacticalLift);
+        if (_hasPusher) BuildPusherTactical(1f);
     }
 
     private static Gauge TacticalGauge(string label, float y)

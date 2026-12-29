@@ -5,7 +5,7 @@
         <TargetFramework>netstandard2.1</TargetFramework>
         <AssemblyName>UIPlus</AssemblyName>
         <Product>UI Plus</Product>
-        <Version>0.5.0</Version>
+        <Version>0.6.0</Version>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <AutoUnifyAssemblyReferences>false</AutoUnifyAssemblyReferences>
         <AppConfig>ReferenceResolution.config</AppConfig>
@@ -27,6 +27,12 @@
         <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.2" PrivateAssets="all"/>
     </ItemGroup>
 
+    <ItemGroup>
+        <EmbeddedResource Include="Resources\hudoutline.bundle" LogicalName="UIPlus.hudoutline.bundle"/>
+        <!-- What the voice packs say, for subtitles: <part of the pack's folder name>_dialogue.txt -->
+        <EmbeddedResource Include="..\examples\WSOYappinator\*\*_dialogue.txt" LogicalName="$([System.String]::Copy('UIPlus.dialogue.%(Filename)').Replace('_dialogue', '')).txt"/>
+    </ItemGroup>
+
     <!-- Private=false: these ship with the game, never copy them next to the plugin. -->
     <ItemGroup>
       <Reference Include="Assembly-CSharp">
@@ -43,6 +49,10 @@
       </Reference>
       <Reference Include="UnityEngine">
         <HintPath>$(GameDir)\NuclearOption_Data\Managed\UnityEngine.dll</HintPath>
+        <Private>false</Private>
+      </Reference>
+      <Reference Include="UnityEngine.AssetBundleModule">
+        <HintPath>$(GameDir)\NuclearOption_Data\Managed\UnityEngine.AssetBundleModule.dll</HintPath>
         <Private>false</Private>
       </Reference>
       <Reference Include="UnityEngine.CoreModule">

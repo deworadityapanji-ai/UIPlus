@@ -2,7 +2,7 @@
 
 **A HUD overhaul for Nuclear Option: six custom HUD styles, and an in-game editor that makes almost everything on screen yours to move, resize, restyle or hide.**
 
-> **Beta.** UI Plus is being tested before it goes on NOMM (planned for December). Bug reports, screenshots and layout ideas are very welcome: [open an issue](https://github.com/deworadityapanji-ai/UIPlus/issues).
+> **Beta.** UI Plus is still in testing. It is also on NOMM, the mod manager. Bug reports, screenshots and layout ideas are very welcome: [open an issue](https://github.com/deworadityapanji-ai/UIPlus/issues).
 
 [**Download the latest release**](https://github.com/deworadityapanji-ai/UIPlus/releases)
 
@@ -25,8 +25,6 @@ Faction names and tags match without regard to case. Players without UI Plus see
 
 **WingmanSlant** in HUD Layout now controls the tilt of speed and altitude, including the Wingman readout skin in Arcade. Turn it off for upright readouts. Your editor rotation still applies.
 
-**0.5.0 fixes** cover false or missing helicopter VRS warnings and a stale physical HUD subscription that could cause an error on the next map.
-
 Player chat names use friendly/enemy/neutral theme colours by default. **UI PLUS → Messages → Chat name colours → Game** restores the game's colours.
 
 ## HUD styles
@@ -47,7 +45,8 @@ In 3D the layout editor offers only **Chat log** and **Weapon range (large)**. B
 
 On the **Wingman** weapon star, **LINK** and **AUTO** appear when the loaded gun or turret stations support them and there is room. The vanilla **Link Guns** and **Toggle Turret Control** keybinds always work.
 
-Aircraft with a reversible pusher, such as the Ibis, show forward, idle, and reverse pusher throttle in the custom HUD styles. Native and Plus use the stock pusher gauge with the right camera-attached instruments.
+Aircraft with a reversible pusher, such as the Ibis, show forward, idle, and reverse pusher throttle in the custom HUD styles. Arcade shows it on the throttle tape. The other styles add a **PROP** readout with the amount, in your HUD's warning colour while in reverse. Native and Plus use the stock pusher gauge with the right camera-attached instruments.
+
 **Target name under the diamond** shows which target you would select next, before you press the button. It is on by default and can be toggled under **UI PLUS → HUD ELEMENTS**. It uses only what your side's datalink knows and works with the flat HUD. By [oguzdeler](https://github.com/oguzdeler).
 
 **Hover drift indicator** is on by default and can be toggled under **UI PLUS → HUD ELEMENTS** for the replacement HUD styles.
@@ -81,8 +80,11 @@ Every style keeps its own saved layout. **Reset** puts the style you're editing 
 - **Capacitor display** in **UI PLUS → HUD ELEMENTS** defaults to **Text (CAP %)**. Choose **Bar with kJ** for stored energy, capacity and a charge or drain arrow.
 - **Minimap zoom** (bind "UI Plus Minimap Zoom" in Flight Controls).
 - **Hide HUD** hotkey (bind "UI Plus Hide HUD"): one press hides the whole HUD while flying, for screenshots and clean views.
-- **Missile arcs:** Ace Combat-style red arcs around your aircraft showing where incoming missiles come from, growing as they close in. Hidden in player-versus-player games.
-- **High contrast:** a soft dark halo behind HUD text keeps it readable over bright sky (Off / Soft / Strong).
+- **Missile indicators:** arrows toward incoming missiles outside your view, or Project Wingman's 3D plates, in every HUD style. **Auto** matches the HUD style; **UI PLUS → HUD ELEMENTS** has the style, the distance from the centre and Off. They step aside while the missile arcs show. Built in from NO Missile Indicators by baanish.
+- **Copilot voices** with subtitles, and voice packs you install with one click ([see below](#copilot-voices)).
+- **Targeting diamond:** **Auto** (as in the game: hidden near the HUD centre), **Always** or **Hidden**, as a diamond, crosshair, circle, circle with dot, brackets or dot.
+- **Missile arcs:** Ace Combat-style red arcs around your aircraft showing where incoming missiles come from, growing as they close in. Arcs and indicators are hidden in player-versus-player games unless you allow them.
+- **High contrast:** a soft dark halo behind HUD text keeps it readable over bright sky (Off / Soft / Strong). **Outline the whole HUD** does the same for icons, target markers and lines, in every style including Native; it is off by default.
 - **Steady HUD** (from SteadyHudMarkers by musket golfer): target markers no longer sway in third person, the HUD centre stays upright, and the compass can follow the camera.
 - **Fix for a game bug:** the target arrow pointed the wrong way when your target was behind you.
 
@@ -97,6 +99,8 @@ Set **Menu side** to **Left** (default) or **Right** to move the custom menu con
 ## Hangar
 
 In **Settings → UI PLUS → HANGAR**, choose **Compact grid** for a searchable, scrollable aircraft grid at airbases, or **Side list by rank** for a panel docked to the left edge grouped by required rank. Press **/** or **Ctrl+F** to search by name or code, **Enter** to select the first match, or **Esc** to clear. Use the arrow keys or D-pad to move through results. The style applies the next time you open aircraft selection. **Side list by rank** is the default for new installs. Existing installs keep their saved style. **Fix weapon list scrolling** is on by default and works with either style.
+
+Aircraft the airbase cannot launch are faded, and the side list marks them **NOT HERE**. Set **Aircraft not available here** to **Hide** to leave them out of the list. An airbase that cannot launch anything still shows every aircraft.
 
 Click a rank header to fold its group. Folds are saved in the config under Hangar/FoldedRankGroups. Search shows all matching rows while preserving your folds, and keyboard selection opens the target group.
 
@@ -137,7 +141,7 @@ Under **Settings → UI PLUS → MAIN MENU**, **Custom background** and **Video 
 4. Start the game, open **Settings → UI PLUS**, and pick a HUD style.
    UI Plus follows the game's primary HUD colour in **Settings → Accessibility**.
 
-To update manually, extract the new zip into the same game folder. Settings and layouts live in `BepInEx/config/UIPlus.cfg`, and player backgrounds live in `BepInEx/config/UIPlus/Backgrounds/`, so NOMM updates preserve them. Move any older custom backgrounds out of the plugin folder into the player folder before updating through a mod manager.
+To update manually, extract the new zip into the same game folder. Settings and layouts live in `BepInEx/config/UIPlus.cfg`, and player backgrounds and voice packs live in `BepInEx/config/UIPlus/`, so NOMM updates preserve them. Move any older custom backgrounds out of the plugin folder into the player folder before updating through a mod manager.
 
 ## Works with other mods
 
@@ -151,19 +155,30 @@ UI Plus needs none of these, but it works with each of them when installed. The 
 | **RAH-72 Pushout (KnockPush)** | The pusher prop it adds shows as each style's PROP readout, like the Ibis |
 | **KaceyTronic RWR** | The scope and its alerts follow the HUD style, and both can be moved in the editor |
 | **Ace Combat Style Reloads** | Weapon reserves and reload progress on the HUD |
-| **NO Missile Indicators** | Its style follows the HUD style (Project Wingman's 3D indicator in Wingman, arrows elsewhere), and its arrows step aside where the missile arcs show |
-| **WSO Yappinator** | Voice lines as subtitles ([see below](#voice-line-subtitles-wso-yappinator)) |
+| **NO Missile Indicators** | Built in. If the separate mod is installed it draws them instead: its style follows the HUD style, and its arrows step aside where the missile arcs show |
+| **WSO Yappinator** | Built in ([see below](#copilot-voices)). Versions up to 2.1.6 no longer work on the current game: delete the .dll, keep the audio folder. If a newer, working one is installed it does the talking, with its lines as subtitles |
 | **NeutralQoL**, **NOAutopilot** | Their fuel overlays step aside while the Thunder style shows its own |
 | **NuclearMinimap** | It runs the minimap (orientation, zoom, centring) and UI Plus leaves those to it; its cockpit map stays readable |
+| **[Short Final](https://github.com/RAGessler/ShortFinal)** | While it guides you to a runway or pad, the cockpit switches to the game's 3D HUD, the only one it draws on. Your HUD style comes back once you have landed or turned guidance off. Other views keep your style and show no landing guidance |
 | **SteadyHudMarkers** | Built in as UI Plus's Steady HUD; if the standalone is installed, UI Plus leaves the job to it |
 
-## Voice line subtitles (WSO Yappinator)
+## Copilot voices
 
-UI Plus can show what the WSO says as subtitles, but it needs to know the words. Each voice pack needs a dialogue file listing its lines.
+A copilot who calls out missile launches, warnings, hits, kills, damage and more. This is WSO Yappinator, built in: you no longer need the separate mod.
 
-1. Open the voice pack's folder: `BepInEx/plugins/WSOYappinator/audio/<pack name>/` (where its `.wav` files are).
-2. Create a text file there whose name ends in `_dialogue.txt`, for example `mypack_dialogue.txt`.
-3. Add one line per sound file:
+1. Open **Settings → UI PLUS → GET VOICE PACKS** and click **Install** on a pack. UI Plus downloads it from its author's public GitHub page, checks it and installs it. Nothing is downloaded unless you click.
+2. Choose the pack under **COPILOT VOICES**. While you're flying you can also set one for that aircraft, or turn the voices off in it.
+
+By default the voices speak in aircraft with a second crew member; **Also in aircraft without a copilot** changes that. How often lines are spoken, the pause between them and the smallest hit worth a comment are in Configuration Manager, under **Copilot Voices**.
+
+Packs you already had for WSO Yappinator are found where they are. Your own go in `BepInEx/config/UIPlus/VoicePacks/<pack name>/`: `.wav`, `.ogg` or `.mp3` files named after what they are for (`fireFox2_1.wav`, `killAircraft_2.ogg`), and optionally an `eventPriorities.txt`. KlawShout comes as a `.rar`, which UI Plus can't open, so unpack that one there yourself.
+
+### Subtitles
+
+Every pack in the list has subtitles out of the box. For another pack, or to change the words, UI Plus reads a text file:
+
+1. Create a text file in the pack's folder whose name ends in `_dialogue.txt`, for example `mypack_dialogue.txt`.
+2. Add one line per sound file:
 
 ```
 <sound file name>, <Speaker>: <what is said> [<mm:ss>]
@@ -180,19 +195,20 @@ spawn_1.wav, Viper: All systems green, let's go.
 
 - **Sound file name:** exactly as the file is named in the folder.
 - **Speaker** (optional): shown above the subtitle. Leave out `Speaker:` to show the line alone.
+- **Noises:** a line that is only a description in square brackets, like `[SFX: siren]`, shows no subtitle.
 - **Duration** (optional): how long the subtitle stays, in minutes and seconds. Without it, the time is worked out from the line's length.
 
-**Ready-made: the Galaxy voice pack.** A complete dialogue file for nikkorap's **Galaxy** voice pack (all 116 lines) is included: [examples/WSOYappinator/Galaxy/galaxy_dialogue.txt](examples/WSOYappinator/Galaxy/galaxy_dialogue.txt). Put it in `BepInEx/plugins/WSOYappinator/audio/Galaxy/`. The voice pack and its lines are nikkorap's work; the file only transcribes them for subtitles.
-
-Restart the game after adding or changing a dialogue file. The game's log (`BepInEx/LogOutput.log`) says how many lines UI Plus loaded.
+The file is read when the next mission starts. The game's log (`BepInEx/LogOutput.log`) says how many lines have subtitles.
 
 ## Credits
 
 - Split out of [ArcadeCam](https://github.com/deworadityapanji-ai/ArcadeCam), itself a fork of [ChaseCamPlus by CarloApri](https://github.com/CarloApri/NO-ChaseCamPlus). The original MIT licence is kept.
-- Integrations made with the permission of the authors of Ace Combat Style Reloads (Dandy-Yak), KaceyTronic RWR (KcTries) and WSO Yappinator (nikkorap). Full details in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+- The copilot voices are WSO Yappinator by nikkorap, in the version kept up to date by Neutral Observer, built in with permission. The voice packs are the work of their authors, named in the list where you install them.
+- The missile indicators are adapted from [NO Missile Indicators](https://github.com/baanish/NO-Missile-Indicators) by baanish (MIT licence).
+- Integrations made with the permission of the authors of Ace Combat Style Reloads (Dandy-Yak) and KaceyTronic RWR (KcTries). Full details in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 - Weapon dragging between pylons, snapping, counts and right-click clearing were contributed by Rusty (o.o_rusty_o.o).
 - Steady HUD is built in from [SteadyHudMarkers](THIRD-PARTY-NOTICES.md) by musket golfer, with their permission.
-- The Galaxy dialogue file transcribes the lines of nikkorap's Galaxy voice pack for WSO Yappinator. The voice pack and its lines are his.
+- The subtitles transcribe the voice packs. The packs and their lines belong to their authors, and no audio is included.
 - Made with substantial AI assistance.
 
 UI Plus is a community mod, not affiliated with Shockfront Studios. The style names refer to the games that inspired them; this is not an official tie-in with any of them.

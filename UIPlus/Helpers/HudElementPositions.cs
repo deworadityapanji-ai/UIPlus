@@ -75,6 +75,27 @@ internal static partial class HudElementPositions
     // Starting layout for the Arcade style, as offsets (percent of screen, +x right, +y down) from
     // the native positions measured at 1920x1080. They put the map bottom-left. Everything else
     // starts at 0 (the damage silhouette and the custom blocks have their own built-in spots).
+    // Analog's map and dials sit centred on the screen. Off for a layout arranged before they did,
+    // until its panel is back at the default position.
+    internal static ConfigEntry<bool> AnalogCentred;
+
+    private static bool AnalogPanelMoved()
+    {
+        for (int id = 1; id < Count; id++)
+        {
+            bool onPanel = id == Strip || id == Map || id == Damage || id == VectorGauges || id == Rwr || id == RwrAlerts
+                || (id >= AnalogEngine && id < TacticalCounters);
+            if (onPanel && (AnalogX[id].Value != (float)AnalogX[id].DefaultValue || AnalogY[id].Value != (float)AnalogY[id].DefaultValue))
+                return true;
+        }
+        return false;
+    }
+
+    internal static void LayoutSaved()
+    {
+        if (!AnalogCentred.Value && !AnalogPanelMoved()) AnalogCentred.Value = true;
+    }
+
     private static float ArcadeDefault(int id, bool xAxis) => id switch
     {
         Map => xAxis ? 2.5f : -6f,
@@ -159,6 +180,10 @@ internal static partial class HudElementPositions
             PlusX[i] = BindOffset(config, "Plus" + Names[i] + "XPercent", 0f);
             PlusY[i] = BindOffset(config, "Plus" + Names[i] + "YPercent", 0f);
         }
+        // The default only counts the first time: later moves are measured from the centred panel.
+        AnalogCentred = config.Bind("HUD Layout", "AnalogCentred", !AnalogPanelMoved(), new ConfigDescription(
+            "Analog style: centre the map and the dials together. Off keeps the older position, for layouts arranged before this existed. Resetting the Analog layout turns it on.",
+            null, new ConfigurationManagerAttributes()));
         ElementLooks.Bind(config);
     }
 

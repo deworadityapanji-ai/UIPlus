@@ -24,6 +24,11 @@ internal static class HudLayoutMath
             neutralOffset.x * sin + neutralOffset.y * cos, neutralOffset.z);
     }
 
+    // Where a panel's pivot goes, from the screen centre, so that the panel and a neighbour docked to
+    // its left end are centred together.
+    internal static float CentredPivot(float panelWidth, float pivot, float leftNeighbour) =>
+        (leftNeighbour - (1f - 2f * pivot) * panelWidth) / 2f;
+
     // HUDApp.AppType: HUD=0, HMD=1, MFD=2. Helmet duplicates use another reference
     // frame and must never be transformed as though they belonged to HUDCenter.
     internal static bool IsFlightInstrument(int appType) => appType == 0;

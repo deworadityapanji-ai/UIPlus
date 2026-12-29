@@ -335,9 +335,9 @@ internal static partial class ArcadeHud
 
         // One HULL-style gauge under the cluster, the same width: throttle is the thick bar, fuel
         // fills the thin L-shaped line beneath it; values at the right end, Project Wingman style.
-        if (_hasPusher) BarsBase.y -= 10f;
+        if (_hasPusher) BarsBase.y -= 16f;
         _bars = Rect("Bars", _root.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), BarsBase,
-            new Vector2(ClusterWidth, _hasPusher ? 46f : 36f));
+            new Vector2(ClusterWidth, _hasPusher ? 52f : 36f));
         BuildHull(_bars);
         if (_hasPusher) BuildPusherHullStrip(_bars);
 

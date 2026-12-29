@@ -50,6 +50,7 @@ internal static partial class HudElements
     private static readonly List<GameObject> Left = new();
     private static readonly List<GameObject> Right = new();
     private static readonly List<GameObject> Compass = new();
+    private static readonly List<Transform> RotorWarnings = new();   // shown and hidden by the game
     private static readonly Dictionary<GameObject, MaskState> ReplacementMasks = new();
     internal static void CollectBootElements(List<Transform> elements)
     {
@@ -181,7 +182,7 @@ internal static partial class HudElements
             pose.Node.localScale = pose.LocalScale;
             pose.Node.localPosition = pose.LocalPosition;
             pose.Node.localRotation = pose.LocalRotation;
-            if (pose.Node.gameObject.activeSelf != pose.WasActive) pose.Node.gameObject.SetActive(pose.WasActive && !LegacyHudMode.Physical);
+            if (pose.Node.gameObject.activeSelf != pose.WasActive && !RotorWarnings.Contains(pose.Node)) pose.Node.gameObject.SetActive(pose.WasActive && !LegacyHudMode.Physical);
         }
         for (int i = 0; i < _attachedCount; i++)
             if (Attached[i].Node != null && Attached[i].Parent != null)
@@ -233,6 +234,10 @@ internal static partial class HudElements
             if (pusher != null)
                 Queue(pusher.transform, center, canvasRect, screenCenter, HudAttachment.Camera, groupId: 1);
         }
+        // The helicopter warnings belong to the rotor gauges: on the screen with them, or at the nose with them.
+        if (RightMode == HudAttachment.Camera)
+            foreach (Transform warning in RotorWarnings)
+                Queue(warning, center, canvasRect, screenCenter, HudAttachment.Camera, groupId: 1);
         Queue(Compass, center, canvasRect, screenCenter, Plugin.Compass.Value, 2);
         // User offsets per group, in canvas-local units (pixels divided by the canvas scale).
         float canvasScale = canvasRect.lossyScale.x > 0.0001f ? canvasRect.lossyScale.x : 1f;
@@ -617,6 +622,8 @@ internal static partial class HudElements
         Left.Clear();
         Right.Clear();
         Compass.Clear();
+        RotorWarnings.Clear();
+        RotorWarnings.AddRange(ArcadeHud.NativeRotorWarnings(_root));
         _scannedAircraft = SceneSingleton<CombatHUD>.i != null ? SceneSingleton<CombatHUD>.i.aircraft : null;
         _nativeFuel = _nativeThrottle = null;
         _nextEmptyRescan = Time.unscaledTime + 0.5f;

@@ -7,6 +7,8 @@ using BepInEx.Configuration;
 using TMPro;
 using UIPlus.Hangar;
 using UIPlus.Helpers;
+using UIPlus.Missiles;
+using UIPlus.Voices;
 using UIPlus.Menu;
 using UnityEngine;
 using UnityEngine.UI;
@@ -44,12 +46,17 @@ internal sealed class SettingsPage : MonoBehaviour
         (HudViews.Section, "ShowInHudView", "Show in HUD view (requires ArcadeCam)"),
         (null, null, "HUD ELEMENTS"),
         ("HUD Layout", "TextContrast", "Text contrast (dark halo)"),
-        ("HUD Layout", "MissileArcsInPvp", "Allow missile arcs in PvP"),
+        ("HUD Layout", "HudShadow", "Outline the whole HUD (text, icons, lines)"),
+        ("Missile Indicators", "Style", "Missile indicators"),
+        ("Missile Indicators", "RingSize", "Missile indicators: distance from the centre"),
+        ("HUD Layout", "MissileArcsInPvp", "Allow missile arcs and indicators in PvP"),
         ("HUD Layout", "KillCallouts", "Hit / miss / destroyed callouts"),
         ("HUD Layout", "KillFeed", "Kill feed"),
         ("HUD Layout", "KillFeedIntercepts", "Show intercepted munitions"),
         ("HUD Layout", "KillFeedPlayers", "Show players joining/leaving"),
         ("HUD Layout", "WeaponPopup", "Weapon pop-up"),
+        ("HUD Layout", "TargetDiamondVisibility", "Targeting diamond"),
+        ("HUD Layout", "TargetDiamondStyle", "Targeting diamond style"),
         ("HUD Layout", "TargetNameLabel", "Target name under the diamond"),
         ("HUD Layout", "HoverDriftIndicator", "Hover drift indicator"),
         ("HUD Layout", "CapacitorDisplay", "Capacitor display"),
@@ -197,12 +204,14 @@ internal sealed class SettingsPage : MonoBehaviour
     private void OnEnable()
     {
         MenuSettings.CustomBackground.SettingChanged += BackgroundSettingChanged;
+        VoicePackStore.Changed += RefreshVoices;
         RefreshBackgroundStatus();
     }
 
     private void OnDisable()
     {
         MenuSettings.CustomBackground.SettingChanged -= BackgroundSettingChanged;
+        VoicePackStore.Changed -= RefreshVoices;
         _backgroundScan = null;
         _backgroundFiles = null;
     }
@@ -255,8 +264,11 @@ internal sealed class SettingsPage : MonoBehaviour
         AddButton("Title video by At0micVen0m_", "YouTube channel",
             () => Application.OpenURL("https://www.youtube.com/@At0micVen0m_"));
 
+        AddVoices();
+
         AddPanel("HANGAR", wide: true);
         AddDropdown("Hangar list style", HangarList.Style);
+        AddDropdown("Aircraft not available here", HangarList.Unavailable);
         AddToggle("Weapon picker", HangarList.WeaponPicker);
         AddDropdown("Weapon picker style", HangarList.PickerStyle);
         AddToggle("Livery picker", HangarList.LiveryPicker);
@@ -336,19 +348,124 @@ internal sealed class SettingsPage : MonoBehaviour
         RefreshBackgroundStatus();
     }
 
-    private void OpenBackgroundFolder()
+    // ---- copilot voices ----
+
+    private Action _refreshVoiceLists;
+    private readonly System.Collections.Generic.List<(VoicePackStore.Offer Offer, Action Show)> _offers = new();
+    private const string NoPack = "No voice pack yet", SamePack = "Same as above", VoicesOff = "Off";
+
+    private void AddVoices()
+    {
+        CopilotVoices.RefreshPacks();
+        AddPanel("COPILOT VOICES", wide: true);
+        if (YappinatorCompat.Installed == YappinatorCompat.Copy.Working)
+            AddNote($"{YappinatorCompat.Description} is installed and does the talking, so UI Plus's own voices are off. Delete that mod to use these.", wrap: true);
+        else if (YappinatorCompat.Installed == YappinatorCompat.Copy.Broken)
+            AddNote($"{YappinatorCompat.Description} does not work on this version of the game. Please delete that .dll (keep its audio folder): the voices are built in now.", wrap: true);
+        AddToggle("Copilot voices", CopilotVoices.Enabled);
+        Action pack = AddPackList("Voice pack", null, () => CopilotVoices.Pack.Value, name => CopilotVoices.Pack.Value = name);
+        Action own = null;
+        if (GameManager.GetLocalAircraft(out Aircraft aircraft) && aircraft.definition != null)
+        {
+            string id = aircraft.definition.name;
+            own = AddPackList($"Voice pack in the {aircraft.definition.unitName}", new[] { SamePack, VoicesOff },
+                () => CopilotVoices.PackFor(id) ?? SamePack,
+                name => CopilotVoices.SetPackFor(id, name == SamePack ? null : name));
+        }
+        _refreshVoiceLists = () => { pack(); own?.Invoke(); };
+        AddToggle("Random voice pack for every sortie", CopilotVoices.RandomPack);
+        AddSlider("Voice volume", CopilotVoices.Volume, 0f, 100f);
+        AddToggle("Subtitles for voice lines", CopilotVoices.Subtitles);
+        AddToggle("Also in aircraft without a copilot", CopilotVoices.SingleSeat);
+
+        AddPanel("GET VOICE PACKS", wide: true);
+        AddNote("Made by players and published on GitHub. A click downloads the pack from there and installs it; nothing is downloaded otherwise.", wrap: true, small: true);
+        _offers.Clear();
+        foreach (VoicePackStore.Offer offer in VoicePackStore.Offers) AddOffer(offer);
+        AddButton("Your own packs: a folder of sound files each", "Open folder", () =>
+            OpenFolder(VoicePacks.PlayerDirectory(BepInEx.Paths.ConfigPath)));
+    }
+
+    private void AddOffer(VoicePackStore.Offer offer)
+    {
+        string about = $"by {offer.Author}, {offer.Size}" + (offer.About != null ? ", " + offer.About : "");
+        Button button = AddButton(offer.Name, "", () => VoicePackStore.Get(offer));
+        TMP_Text label = button.transform.parent.GetComponentInChildren<TMP_Text>(true);
+        void Show()
+        {
+            bool installed = offer.Installed;
+            SetCaption(button, installed ? "Installed" : offer.Busy ? offer.Progress : !offer.OneClick ? "Open page" : offer.Error != null ? "Try again" : "Install");
+            button.interactable = !installed && !offer.Busy;
+            string note = offer.Error != null && !installed && !offer.Busy ? $"<color=#FF9060>failed: {offer.Error}</color>" : $"<alpha=#99>{about}";
+            label.text = $"{offer.Name}  <size=75%>{note}</size>";
+        }
+        Show();
+        _offers.Add((offer, Show));
+    }
+
+    private static void SetCaption(Button button, string caption)
+    {
+        if (button.GetComponentInChildren<Text>(true) is Text text) text.text = caption;
+        else if (button.GetComponentInChildren<TMP_Text>(true) is TMP_Text tmp) tmp.text = caption;
+    }
+
+    private void RefreshVoices()
+    {
+        foreach (var (_, show) in _offers) show();
+        _refreshVoiceLists?.Invoke();
+    }
+
+    // "WSO Jester (by lazy1lol)" → "WSO Jester": what fits the box.
+    private static string ShortName(string pack)
+    {
+        string name = System.Text.RegularExpressions.Regex.Replace(pack, @"\s*\([^)]*\)", "").Trim();
+        if (name.Length == 0) name = pack;
+        return name.Length <= 18 ? name : name.Substring(0, 17) + "…";
+    }
+
+    // A list of the installed packs; returns what fills it again.
+    private Action AddPackList(string label, string[] first, Func<string> get, Action<string> set)
+    {
+        Row(label, DropdownPart, false, out GameObject control, out _);
+        Dropdown dropdown = control.GetComponent<Dropdown>();
+        dropdown.onValueChanged = new Dropdown.DropdownEvent();
+        var names = new System.Collections.Generic.List<string>();
+        void Fill()
+        {
+            names.Clear();
+            if (first != null) names.AddRange(first);
+            names.AddRange(CopilotVoices.Packs.Keys);
+            dropdown.interactable = names.Count > 0;
+            dropdown.ClearOptions();
+            dropdown.AddOptions(names.Count > 0 ? names.Select(ShortName).ToList() : new System.Collections.Generic.List<string> { NoPack });
+            dropdown.SetValueWithoutNotify(Math.Max(0, names.FindIndex(n => string.Equals(n, get(), StringComparison.OrdinalIgnoreCase))));
+            dropdown.RefreshShownValue();
+        }
+        Fill();
+        dropdown.onValueChanged.AddListener(i => { if (i >= 0 && i < names.Count) set(names[i]); });
+        return Fill;
+    }
+
+    private static bool OpenFolder(string folder)
     {
         try
         {
-            string folder = Path.GetFullPath(BackgroundFiles.EnsureDirectory());
+            folder = Path.GetFullPath(folder);
+            Directory.CreateDirectory(folder);
             using var explorer = System.Diagnostics.Process.Start("explorer.exe", $"\"{folder}\"");
-            RefreshBackgroundStatus();
+            return true;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
-            Plugin.Logger.LogWarning($"Could not open the custom background folder: {error.Message}");
-            _backgroundStatus.text = "Could not open the folder — see the log";
+            Plugin.Logger.LogWarning($"Could not open {folder}: {error.Message}");
+            return false;
         }
+    }
+
+    private void OpenBackgroundFolder()
+    {
+        if (OpenFolder(BackgroundPlayback.PlayerDirectory(BepInEx.Paths.ConfigPath))) RefreshBackgroundStatus();
+        else _backgroundStatus.text = "Could not open the folder — see the log";
     }
 
     private void BackgroundSettingChanged(object sender, EventArgs args) => _refreshBackgroundStatus = true;
@@ -378,6 +495,7 @@ internal sealed class SettingsPage : MonoBehaviour
 
     private void Update()
     {
+        foreach (var (offer, show) in _offers) if (offer.Busy) show();
         if (_refreshBackgroundStatus) RefreshBackgroundStatus();
         if (_backgroundScan?.IsCompleted == true)
         {
@@ -514,7 +632,7 @@ internal sealed class SettingsPage : MonoBehaviour
     private void AddIntegration(Integrations.Info info)
     {
         string status = Integrations.Status(info);
-        bool installed = status != "not installed";
+        bool installed = !status.StartsWith("not installed");
         Row($"{info.Name}  <size=75%><alpha=#99>{status}</size>", TogglePart, false, out GameObject control, out _);
         Toggle toggle = control.GetComponent<Toggle>();
         toggle.onValueChanged = new Toggle.ToggleEvent();
@@ -601,6 +719,7 @@ internal sealed class SettingsPage : MonoBehaviour
     {
         bool imageSeconds = entry == MenuSettings.BackgroundImageSeconds;
         bool fadeSeconds = entry == MenuSettings.BackgroundFadeSeconds;
+        bool percent = entry == CopilotVoices.Volume || entry == MissileIndicators.RingSize;
         GameObject row = Row(label, SliderPart, false, out GameObject control, out Vector2 size);
         Slider slider = control.GetComponent<Slider>();
         // The value readout: a text inside the slider if the game's has one, else our own to its left.
@@ -626,7 +745,7 @@ internal sealed class SettingsPage : MonoBehaviour
         slider.SetValueWithoutNotify((float)entry.BoxedValue);
         Action<float> show = v =>
         {
-            string shown = fadeSeconds ? $"{v:0.0} s" : imageSeconds ? $"{v:0} s" : v.ToString("0") + "\u00B0";
+            string shown = fadeSeconds ? $"{v:0.0} s" : imageSeconds ? $"{v:0} s" : percent ? $"{v:0}%" : v.ToString("0") + "\u00B0";
             if (value != null) value.text = shown; else legacyValue.text = shown;
         };
         show((float)entry.BoxedValue);
@@ -653,6 +772,9 @@ internal sealed class SettingsPage : MonoBehaviour
         {
             CapacitorDisplay.Text => "Text (CAP %)",
             NativeCockpitHud.Game3D => "Game 3D",
+            DiamondVisibility.Auto => "Auto (game)",
+            DiamondStyle.CircleDot => "Circle with dot",
+            MissileIndicatorStyle.ProjectWingman => "Project Wingman",
             CapacitorDisplay.Bar => "Bar with kJ",
             MenuAccent.HudColour => "HUD colour",
             MenuStyle.SideRail => "Side rail",

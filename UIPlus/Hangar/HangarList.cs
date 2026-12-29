@@ -47,6 +47,7 @@ internal sealed class HangarList : MonoBehaviour
     internal static ConfigEntry<WeaponSlotStyle> WeaponSlots;
     internal static ConfigEntry<PylonLabelStyle> PylonLabels;
     internal static ConfigEntry<WeaponPickerStyle> PickerStyle;
+    internal static ConfigEntry<UnavailableAircraft> Unavailable;
     internal static ConfigEntry<string> FoldedRankGroups;
     internal static ConfigEntry<bool> FixWeaponScrolling, WeaponPicker, LiveryPicker, Presets,
         RandomFavouriteLivery, LiveryRandomButton, DragWeapons, SnapToPylon, WeaponCounts;
@@ -67,6 +68,7 @@ internal sealed class HangarList : MonoBehaviour
     }
     private static readonly FieldInfo StockButtons = AccessTools.Field(typeof(AircraftInventoryMenu), "listAircraftButtons");
     private static readonly FieldInfo SelectedType = AccessTools.Field(typeof(AircraftInventoryMenu), "selectedType");
+    private static readonly FieldInfo SelectionMenu = AccessTools.Field(typeof(AircraftInventoryMenu), "selectionMenu");
     private static readonly HashSet<string> ReportedFallbacks = new();
 
     private readonly List<HangarAircraft> _rows = new(), _matches = new();
@@ -86,6 +88,7 @@ internal sealed class HangarList : MonoBehaviour
     private bool _veilAdded, _veilRaycasts;
     private float _veilAlpha;
     private bool _refresh, _checkGrid, _submit, _escapeHeld;
+    private UnavailableAircraft _listedAs;
 
     internal static void Bind(ConfigFile config)
     {
@@ -100,6 +103,8 @@ internal sealed class HangarList : MonoBehaviour
         Style = config.Bind(HangarListOptions.Section, HangarListOptions.Key, HangarListOptions.DefaultStyle,
             new ConfigDescription("Aircraft list at an airbase: Vanilla, Compact grid, or Side list by rank. Applies the next time you open the aircraft selection screen.",
                 new ReleasedStyleValues()));
+        Unavailable = config.Bind(HangarListOptions.Section, "UnavailableAircraft", UnavailableAircraft.Fade,
+            "Aircraft this airbase cannot launch: fade them in the list, or hide them. Has no effect on the Vanilla list.");
         WeaponPicker = config.Bind(HangarListOptions.Section, "WeaponPicker", true,
             "Open a searchable, categorised weapon list when you click a weapon slot, instead of the stock dropdown.");
         PickerStyle = config.Bind(HangarListOptions.Section, "WeaponPickerStyle", WeaponPickerOptions.DefaultStyle,
@@ -186,6 +191,7 @@ internal sealed class HangarList : MonoBehaviour
                 using (new UiTiming("hangar grid build slice", perf: true))
                     if (_builder.MoveNext()) return;
                 _builder = null;
+                RefreshRows(); // The filter needs to know what this airbase can launch.
                 Filter("");
                 _refresh = _checkGrid = true;
                 Unveil();
@@ -201,13 +207,11 @@ internal sealed class HangarList : MonoBehaviour
             {
                 using var timing = firstLayout ? new UiTiming("hangar first roster refresh", perf: true) : default;
                 _refresh = false;
-                AircraftDefinition selected = SelectedType?.GetValue(_inventory) as AircraftDefinition;
-                foreach (HangarAircraft row in _rows)
-                {
-                    row.Refresh(_player, selected);
-                    _view.Refresh(row);
-                }
+                bool changed = RefreshRows();
+                foreach (HangarAircraft row in _rows) _view.Refresh(row);
+                if (changed) Filter(_search != null ? _search.text : "");
             }
+            if (_listedAs != Unavailable.Value) Filter(_search != null ? _search.text : "");
             using (firstLayout ? new UiTiming("hangar first list layout", perf: true) : default)
                 _view.Tick();
             if (!_view.Visible)
@@ -251,8 +255,9 @@ internal sealed class HangarList : MonoBehaviour
     private void Build()
     {
         using var timing = new UiTiming("hangar roster model", perf: true);
+        HangarFamilies families = null;
         bool stockGrid = SelectedType != null && _player != null && SameButtons() &&
-            CompactHangarGrid.IsStockGrid(_inventory, _stock);
+            CompactHangarGrid.IsStockGrid(_inventory, _stock, out families);
         _initialButtons = null;
         if (HangarListOptions.EffectiveStyle(_style, false, stockGrid) == HangarListStyle.Vanilla)
         {
@@ -261,12 +266,24 @@ internal sealed class HangarList : MonoBehaviour
             return;
         }
         var overrides = HangarListOptions.ParseRoleOverrides("");
+        var menu = SelectionMenu?.GetValue(_inventory) as AircraftSelectionMenu;
         foreach (AircraftSelectionButton tile in _stock)
         {
-            var row = new HangarAircraft(tile, overrides);
+            if (tile.transform.parent != _inventory.buttonsContainer) continue;
+            // Variants follow the aircraft they belong to.
+            families.Variants.TryGetValue(tile, out var variants);
+            AddRow(tile, variants != null ? menu : null);
+            if (variants != null)
+                foreach (AircraftSelectionButton variant in variants) AddRow(variant, null);
+        }
+
+        void AddRow(AircraftSelectionButton tile, AircraftSelectionMenu familyMenu)
+        {
+            var row = new HangarAircraft(tile, overrides, familyMenu);
             _rows.Add(row);
             _byButton.Add(tile, row);
         }
+
         bool byRole = _style == HangarListStyle.SideListRole, side = byRole || _style == HangarListStyle.SideListRank;
         _display = byRole ? HangarListOptions.ByKey(_rows, row => (int)row.Role * 1000 + row.Rank)
             : side ? HangarListOptions.ByRank(_rows, row => row.Rank) : new List<HangarAircraft>(_rows);
@@ -289,10 +306,27 @@ internal sealed class HangarList : MonoBehaviour
     internal void Filter(string text)
     {
         string query = HangarListOptions.SearchKey(text);
+        _listedAs = Unavailable.Value;
+        bool any = _display.Exists(row => row.Available);
         _matches.Clear();
         foreach (HangarAircraft row in _display)
-            if (HangarListOptions.Matches(row.CodeKey, row.NameKey, query)) _matches.Add(row);
+            if (HangarListOptions.Listed(_listedAs, row.Available, any) &&
+                HangarListOptions.Matches(row.CodeKey, row.NameKey, query)) _matches.Add(row);
         _view?.Show(_matches);
+    }
+
+    // True when the airbase can launch different aircraft than before.
+    private bool RefreshRows()
+    {
+        AircraftDefinition selected = SelectedType?.GetValue(_inventory) as AircraftDefinition;
+        bool changed = false;
+        foreach (HangarAircraft row in _rows)
+        {
+            bool before = row.Available;
+            row.Refresh(_player, selected);
+            changed |= before != row.Available;
+        }
+        return changed;
     }
 
     internal void SearchKey(bool escape, bool enter)

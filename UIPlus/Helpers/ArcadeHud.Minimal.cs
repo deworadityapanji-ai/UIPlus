@@ -123,10 +123,13 @@ internal static partial class ArcadeHud
         if (_hasPusher)
         {
             BuildPusherBar(_strip, new Vector2(0f, 1f), new Vector2(248f, -28f - _throttle.Length * 0.5f),
-                _throttle.Length, _throttle.Thickness, false, Faded(0.15f));
+                _throttle.Length, _throttle.Thickness, false, PusherEmpty);
             TextMeshProUGUI prop = StripText("Pusher label", 9f, new Vector2(236f, -10f), 24f, "PROP",
                 TextAlignmentOptions.Center);
             prop.color = Faded(0.75f);
+            _pusherText = StripText("PusherValue", 10f, new Vector2(233f, -28f - _throttle.Length - 5f), 30f, "",
+                TextAlignmentOptions.Center);
+            _pusherCompact = true;
         }
         Divider(298f);
 
@@ -225,6 +228,22 @@ internal static partial class ArcadeHud
         (id >= HudElementPositions.AnalogEngine || id == HudElementPositions.Rwr || id == HudElementPositions.RwrAlerts
         || id == HudElementPositions.VectorGauges || id == HudElementPositions.Damage
         || (id == HudElementPositions.Map && MapDocked));
+
+    private static float _dockedMapWidth = 322f;   // reference pixels, as measured the last time it was docked
+
+    // Analog: the panel is much wider than the space right of the attitude dial, so with the map on
+    // its left end the pair is centred as a whole rather than on that dial.
+    private static Vector2 StripPlace()
+    {
+        if (!_analog || _strip == null || !HudElementPositions.AnalogCentred.Value || ElementLooks.SkinOf(StripItem) != 0
+            || (DashboardDockMap != null && !DashboardDockMap.Value)) return StripBase;
+        if (MapDocked && HudElementPositions.TryGetScreenRect(HudElementPositions.Map, out Rect map) && map.width > 1f)
+            _dockedMapWidth = map.width * 1080f / Mathf.Max(1, Screen.height);
+        // A map moved elsewhere leaves the panel where it was.
+        float beside = ElementLooks.Get(HudElementPositions.Map).Hidden ? 0f : _dockedMapWidth;
+        float width = _strip.sizeDelta.x * ElementLooks.ScaleFactor(StripItem);
+        return new Vector2(HudLayoutMath.CentredPivot(width, _strip.pivot.x, beside), StripBase.y);
+    }
 
     private static void DockMap()
     {

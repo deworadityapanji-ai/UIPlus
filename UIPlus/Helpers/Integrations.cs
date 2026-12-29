@@ -22,7 +22,7 @@ internal static class Integrations
     }
 
     internal static readonly List<Info> All = new();
-    internal static Info ArcadeCam, Rwr, Reloads, Yappinator, NeutralQol, NoAutopilot, MissileIndicators, NuclearMinimap;
+    internal static Info ArcadeCam, Rwr, Reloads, Yappinator, NeutralQol, NoAutopilot, MissileIndicators, NuclearMinimap, ShortFinal;
 
     private static Func<bool> Plugin(string guid) => () => Chainloader.PluginInfos.ContainsKey(guid);
 
@@ -38,7 +38,7 @@ internal static class Integrations
             "Weapon reserves and reload progress on the HUD.",
             () => AccessTools.TypeByName("AceCombatReloads.Game.ReloadState") != null, () => ReloadsCompat.Working);
         Yappinator = Add(config, "WSO Yappinator", "YappinatorSubtitles",
-            "Voice lines as subtitles (needs a dialogue file in the voice pack).",
+            "Built into UI Plus now (COPILOT VOICES). A separate copy that works does the talking instead, with its lines as subtitles.",
             Plugin(YappinatorCompat.Guid), () => YappinatorCompat.Working);
         NeutralQol = Add(config, "NeutralQoL", "NeutralQolFuel",
             "Its fuel time steps aside while the Thunder style shows its own.",
@@ -47,11 +47,14 @@ internal static class Integrations
             "Its fuel overlay steps aside while the Thunder style shows its own.",
             Plugin(NoAutopilotCompat.Guid), () => NoAutopilotCompat.Working);
         MissileIndicators = Add(config, "NO Missile Indicators", "MatchMissileIndicators",
-            "Its style follows the HUD style, and its arrows step aside where UI Plus's missile arcs show.",
+            "Built into UI Plus now. While the separate mod is installed it draws them instead: its style follows the HUD style, and its arrows step aside where UI Plus's missile arcs show.",
             Plugin(MissileIndicatorsCompat.Guid), () => MissileIndicatorsCompat.Working);
         NuclearMinimap = Add(config, "NuclearMinimap", "NuclearMinimapSafeLean",
             "It runs the minimap (orientation, zoom, centring); UI Plus leaves those to it, keeps its cockpit map readable, and hides its own map backing when NuclearMinimap hides the HUD map.",
             Plugin(HudElementPositions.NuclearMinimapGuid), Plugin(HudElementPositions.NuclearMinimapGuid));
+        ShortFinal = Add(config, "Short Final", "ShortFinalHud",
+            "The cockpit switches to the game's 3D HUD, the only one Short Final draws on, while it guides you to a runway or pad. Your HUD style comes back afterwards.",
+            Plugin(ShortFinalCompat.Guid), () => ShortFinalCompat.Working);
     }
 
     private static Info Add(ConfigFile config, string name, string key, string what, Func<bool> installed, Func<bool> working)
@@ -70,7 +73,8 @@ internal static class Integrations
     {
         bool installed;
         try { installed = info.Installed(); } catch { installed = false; }
-        if (!installed) return "not installed";
+        if (!installed) return info == Yappinator || info == MissileIndicators ? "not installed, built in" : "not installed";
+        if (info == Yappinator && YappinatorCompat.Installed == YappinatorCompat.Copy.Broken) return "does not work on this game version, please delete it (built in now)";
         if (!info.On) return "off";
         bool working;
         try { working = info.Working(); } catch { working = false; }

@@ -56,7 +56,7 @@ internal static class DiamondHoverLabel
         if (!Mathf.Approximately(_label.fontSize, size))
             _label.fontSize = size;
 
-        _label.color = ThemeManager.Active != null ? ThemeManager.Active.ColorTheme.HudUnitSelected : Color.green;
+        _label.color = ThemeManager.Active != null ? ThemeManager.Active.ColorTheme.AllClear : Color.green;
 
         RectTransform rt = _label.rectTransform;
         rt.position = new Vector3(desigPos.x, desigPos.y - 36f, 0f);
@@ -102,7 +102,7 @@ internal static class DiamondHoverLabel
         if (existing != null && existing.font != null) font = existing.font;
         if (font != null) _label.font = font;
         // After the font: setting that puts the font's default material back.
-        if (existing != null && existing.fontSharedMaterial != null) _label.fontSharedMaterial = existing.fontSharedMaterial;
+        if (existing != null && HudShadow.OwnMaterial(existing) is Material own) _label.fontSharedMaterial = own;
 
         RectTransform rt = _label.rectTransform;
         rt.sizeDelta = new Vector2(360f, 32f);

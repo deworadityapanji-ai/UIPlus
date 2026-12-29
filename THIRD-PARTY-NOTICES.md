@@ -25,25 +25,52 @@ recolours and restyles the RWR's scope and alert panel, at runtime through refle
 permission for this compatibility work. Neither mod's code, DLL, assets or configuration files are bundled
 or replaced; users install them separately.
 
-### Optional WSO Yappinator interoperability
+### WSO Yappinator (built in)
 
-[WSO Yappinator](https://github.com/nikkorap/NO-WSO-Yappinator), by nikkorap (who also created its voice
-packs), is an optional separate mod; neutralobserver maintains a fork that keeps it working on later game
-versions. When it plays a voice line, UI Plus observes the playback through a Harmony postfix and shows the
-matching line from the voice pack's `*_dialogue.txt` file as a subtitle. nikkorap gave permission for this
-compatibility work. No code from the mod or its fork is used, and Yappinator's DLL, audio and configuration
-files are not bundled, replaced or modified; users install it separately.
+UI Plus's copilot voices are a built-in version of [WSO Yappinator](https://github.com/nikkorap/NO-WSO-Yappinator)
+by nikkorap, based on the version kept up to date by
+[Neutral Observer](https://github.com/SonPamungkas/NO-WSO-Yappinator) (2.1.6), included with permission. Event
+names, their order of importance and the folder layout are the same, so voice packs made for the mod work unchanged.
+When a separate, working copy of the mod is installed, UI Plus leaves the talking to it and only shows its lines as
+subtitles.
 
-The repository includes `examples/WSOYappinator/Galaxy/galaxy_dialogue.txt`, a transcription of the lines of
-nikkorap's Galaxy voice pack, so its voice lines can show as subtitles. The voice pack, its audio and its lines are
-nikkorap's work; no audio is included.
+Voice packs are not included. **UI PLUS > GET VOICE PACKS** downloads a pack from its public GitHub page when the
+player clicks it. The packs belong to their authors: nikkorap (Galaxy 2, Prez), Neutral Observer (Eye-Tee and Prez),
+Littlesneez (Sky Eye, Pixy), lazy1lol (Jester), phoenix1509 (Highfleet 2), giorno0075 (Highfleet Russian) and
+Klawifiantix (KlawShout).
 
-### Optional NO Missile Indicators interoperability
+The `*_dialogue.txt` files in `examples/WSOYappinator` are transcriptions of these packs, so their
+lines can show as subtitles. The voice packs, their audio and their lines belong to their authors; no audio is included.
 
-[NO Missile Indicators](https://github.com/baanish/NO-Missile-Indicators), by baanish (MIT licence), is an
-optional separate mod. When it is installed, UI Plus sets its indicator style in memory to match the HUD
-style (its Project Wingman style in Wingman, its arrows elsewhere) and puts the player's own choice back
-afterwards. No code from the mod is used, and its DLL and settings file are not bundled or modified.
+### NO Missile Indicators (built in)
+
+UI Plus's missile indicators are adapted from [NO Missile Indicators](https://github.com/baanish/NO-Missile-Indicators)
+by baanish. While the separate mod is installed, UI Plus leaves the indicators to it and only sets its style in memory
+to match the HUD style, putting the player's own choice back afterwards. Its licence:
+
+```
+MIT License
+
+Copyright (c) 2026 Aanish Bhirud
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ### SteadyHudMarkers (built in)
 

@@ -227,7 +227,8 @@ internal sealed partial class CompactHangarGrid
             TMP_Text label = AirbaseName(menu);
             if (label != null) airbase = label.text;
         }
-        string count = shown == _tiles.Count ? $"{shown} AVAILABLE" : $"{shown} OF {_tiles.Count}";
+        string count = Searching ? $"{shown} OF {_tiles.Count}"
+            : HangarListOptions.AvailableCount(_tiles.FindAll(tile => tile.Row.Available).Count, _tiles.Count);
         return string.IsNullOrWhiteSpace(airbase) ? count : $"{airbase.Trim().ToUpperInvariant()}  ·  {count}";
     }
 
@@ -237,17 +238,20 @@ internal sealed partial class CompactHangarGrid
         tile.StockBorder.enabled = false;
         Color code = row.Selected ? Color.white : TitleMenuLayout.Bright;
         Color name = row.Selected ? new Color(1f, 1f, 1f, 0.85f) : TitleMenuLayout.Dim;
-        if (!row.Selected && row.Locked)
+        // Unavailable rows are faded as a whole (FadeUnavailable).
+        if (!row.Selected && row.Locked && row.Available)
         {
             code.a *= 0.45f;
             name.a *= 0.45f;
         }
+        // The game's own grey for these, on top of the row's fade.
+        if (!row.Selected && !row.Available) code = name = Color.grey;
         tile.Label.color = code;
         tile.Name.color = name;
         string accent = ColorUtility.ToHtmlStringRGB(_accent);
-        tile.Count.text = !row.MeetsRank && row.Owned == 0 ? $"RANK {row.Rank}"
+        tile.Count.text = !row.Available ? "NOT HERE" : !row.MeetsRank && row.Owned == 0 ? $"RANK {row.Rank}"
             : row.Owned > 0 ? $"<color=#{accent}>{row.Owned}</color>  {row.Stock}" : row.Stock.ToString();
-        tile.Count.color = row.Locked ? new Color(1f, 1f, 1f, 0.4f) : TitleMenuLayout.Dim;
+        tile.Count.color = !row.Selected && !row.Available ? Color.grey : row.Locked ? new Color(1f, 1f, 1f, 0.4f) : TitleMenuLayout.Dim;
 
         if (!_byRole) _layoutDirty = true;
         if (row.Selected)

@@ -24,7 +24,10 @@ internal sealed partial class CompactHangarGrid : IHangarListView
         internal Text StockLabel, Owned, Supply;
         internal Image Fill, StockBorder, StockBackground, Icon;
         internal RectTransform Separator, SelectedMark;
+        internal CanvasGroup Fade;
         internal Outline Border;
+        internal Button.ButtonClickedEvent FamilyClick;
+        internal bool FamilyEnabled;
 
         internal Tile(HangarAircraft row)
         {
@@ -44,6 +47,7 @@ internal sealed partial class CompactHangarGrid : IHangarListView
     private readonly HangarList _session;
     private readonly AircraftInventoryMenu _inventory;
     private readonly List<AircraftSelectionButton> _stock;
+    private readonly AircraftSelectionButton[] _stockOrder;
     private readonly RectTransform _container, _parent;
     private readonly GridLayoutGroup _oldGrid;
     private readonly ContentSizeFitter _oldFitter;
@@ -81,6 +85,7 @@ internal sealed partial class CompactHangarGrid : IHangarListView
         _session = session;
         _inventory = inventory;
         _stock = stock;
+        _stockOrder = stock.ToArray();
         _container = (RectTransform)inventory.buttonsContainer;
         _parent = (RectTransform)_container.parent;
         _topBar = inventory.transform.Find("ExpandButton") as RectTransform;
@@ -93,11 +98,13 @@ internal sealed partial class CompactHangarGrid : IHangarListView
         _accent = MenuSettings.ResolveAccent(MenuSettings.Accent.Value);
     }
 
-    internal static bool IsStockGrid(AircraftInventoryMenu inventory, List<AircraftSelectionButton> stock)
+    internal static bool IsStockGrid(AircraftInventoryMenu inventory, List<AircraftSelectionButton> stock,
+        out HangarFamilies families)
     {
+        families = null;
         if (inventory.buttonsContainer is not RectTransform root || stock == null || stock.Count == 0 ||
             inventory.buttonPrefab == null || inventory.buttonPrefab.GetComponent<AircraftSelectionButton>() == null ||
-            root.parent != inventory.transform || root.childCount != stock.Count ||
+            root.parent != inventory.transform || (families = HangarFamilies.Read(root, stock)) == null || root.childCount != families.InGrid ||
             !root.TryGetComponent<GridLayoutGroup>(out var grid) || !grid.enabled || !StockLayout(grid) ||
             !root.TryGetComponent<ContentSizeFitter>(out var fitter) || !fitter.enabled ||
             root.GetComponent<LayoutElement>() != null) return false;
@@ -106,8 +113,9 @@ internal sealed partial class CompactHangarGrid : IHangarListView
         var seen = new HashSet<AircraftSelectionButton>();
         foreach (AircraftSelectionButton tile in stock)
         {
-            if (tile == null || tile.transform.parent != root || !tile.gameObject.activeSelf || !seen.Add(tile) ||
-                tile.transform.childCount != stockPieces || tile.definition == null || tile.definition.aircraftParameters == null ||
+            bool inGrid = tile != null && tile.transform.parent == root;
+            if (tile == null || !seen.Add(tile) || (inGrid && (!tile.gameObject.activeSelf || tile.transform.childCount != stockPieces)) ||
+                tile.definition == null || tile.definition.aircraftParameters == null ||
                 !tile.TryGetComponent<Button>(out _) || !tile.TryGetComponent<ShowHoverText>(out _) ||
                 tile.transform.Find("Label")?.GetComponent<Text>() == null ||
                 tile.transform.Find("Icon")?.GetComponent<Image>() == null ||
@@ -223,6 +231,15 @@ internal sealed partial class CompactHangarGrid : IHangarListView
     {
         RectTransform rect = tile.Rect;
         rect.SetParent(_content, false);
+        if (tile.Row.OpensFamily)
+        {
+            // The variants have rows of their own here, so this one is just its own aircraft again.
+            tile.FamilyClick = tile.Button.onClick;
+            tile.FamilyEnabled = tile.Row.Source.enabled;
+            tile.Button.onClick = new Button.ButtonClickedEvent();
+            tile.Button.onClick.AddListener(() => _session.Select(tile.Row));
+            tile.Row.Source.enabled = true;
+        }
         tile.Button.transition = Selectable.Transition.None;
         tile.Button.navigation = new Navigation { mode = Navigation.Mode.None };
         if (tile.Button.targetGraphic is Image hit) hit.color = new Color(0f, 0f, 0f, 0.08f);
@@ -279,12 +296,13 @@ internal sealed partial class CompactHangarGrid : IHangarListView
 
     public bool OwnsStockGrid()
     {
-        if (_inventory.buttonsContainer != _container || _stock.Count != _tiles.Count ||
+        if (_inventory.buttonsContainer != _container || _stock.Count != _stockOrder.Length ||
             _container.childCount != 1 || _content == null || _content.childCount != _tiles.Count + SideChildren ||
             _oldGrid == null || _oldGrid.enabled || !StockLayout(_oldGrid) || _oldFitter == null || _oldFitter.enabled) return false;
-        for (int i = 0; i < _tiles.Count; i++)
-            if (_stock[i] == null || _stock[i] != _tiles[i].Row.Source || _tiles[i].Rect.parent != _content)
-                return false;
+        for (int i = 0; i < _stockOrder.Length; i++)
+            if (_stock[i] == null || _stock[i] != _stockOrder[i]) return false;
+        foreach (Tile tile in _tiles)
+            if (tile.Rect == null || tile.Rect.parent != _content) return false;
         return true;
     }
 
@@ -315,6 +333,8 @@ internal sealed partial class CompactHangarGrid : IHangarListView
     {
         Tile tile = _tileByRow[row];
         if (tile.Rect == null || tile.Rect.parent != _content) return;
+        if (row.OpensFamily && tile.Icon != null) tile.Icon.color = row.StockColour;
+        FadeUnavailable(tile);
         if (_side)
         {
             RefreshSide(tile);
@@ -322,9 +342,22 @@ internal sealed partial class CompactHangarGrid : IHangarListView
         }
         tile.StockBorder.enabled = false;
         if (tile.SelectedMark.gameObject.activeSelf != row.Selected) tile.SelectedMark.gameObject.SetActive(row.Selected);
-        Color colour = row.Selected ? Color.white : tile.StockLabel.color;
+        Color colour = row.Selected ? Color.white : row.OpensFamily ? row.StockColour : tile.StockLabel.color;
         if (!row.Selected && row.Locked && row.Available) colour.a *= 0.62f;
         tile.Label.color = colour;
+    }
+
+    // Icon, name and counts together, so aircraft this airbase cannot launch read as one faded row.
+    private static void FadeUnavailable(Tile tile)
+    {
+        float alpha = tile.Row.Available ? 1f : tile.Row.Selected ? HangarListOptions.UnavailableSelectedAlpha
+            : HangarListOptions.UnavailableAlpha;
+        if (tile.Fade == null)
+        {
+            if (alpha == 1f || tile.Rect.TryGetComponent<CanvasGroup>(out _)) return;
+            tile.Fade = tile.Rect.gameObject.AddComponent<CanvasGroup>();
+        }
+        if (tile.Fade.alpha != alpha) tile.Fade.alpha = alpha;
     }
 
     public void Tick()
@@ -459,6 +492,12 @@ internal sealed partial class CompactHangarGrid : IHangarListView
             if (tile.Rect == null || (tile.Rect.parent != _container && (tile.Rect.parent != _content || _content == null)))
                 continue;
             tile.Original.Restore();
+            if (tile.Fade != null) Object.Destroy(tile.Fade);
+            if (tile.FamilyClick != null)
+            {
+                tile.Button.onClick = tile.FamilyClick;
+                tile.Row.Source.enabled = tile.FamilyEnabled;
+            }
             tile.Row.Source.SetColor();
             tile.Row.Source.SetHoverText();
         }

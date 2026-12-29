@@ -107,6 +107,15 @@ internal static partial class ArcadeHud
         if (_tacticalMapFrame.gameObject.activeSelf != visible) _tacticalMapFrame.gameObject.SetActive(visible);
         if (!visible) return;
         PlaceTacticalMapFrame(map.position * _tacticalMapUnit, map.size * _tacticalMapUnit, angle);
+        if (_tactical) PlaceUnderMapFrame(_tacticalMapUnit);
+    }
+
+    // The objectives hang under the map. They follow the frame, never the map itself, so a wrong map rect
+    // that the frame skips cannot move them either (they flashed to the bottom centre on slow frames).
+    private static void PlaceUnderMapFrame(float unit)
+    {
+        Vector2 at = _tacticalMapFrame.anchoredPosition;
+        PlaceTacticalObjectives(new Vector2(at.x, at.y - 1080f - 9f), Mathf.Clamp(_tacticalMapFrame.sizeDelta.x, 180f, 360f), unit);
     }
 
     // The map's reported rect can be wrong for a single render (the frame flashed to the screen
@@ -143,14 +152,12 @@ internal static partial class ArcadeHud
         _tacticalMapUnit = unit;
         bool visible = MapScreenRect(out Rect map);
         _tacticalMapFrame.gameObject.SetActive(visible);
-        Vector2 position = DataBlockBase;
-        float width = 300f;
         if (visible)
         {
             PlaceTacticalMapFrame(map.position * unit, map.size * unit);
-            position = new Vector2(map.xMin * unit, map.yMin * unit - 1080f - 9f);
-            width = Mathf.Clamp(map.width * unit, 180f, 360f);
+            PlaceUnderMapFrame(unit);
         }
+        else PlaceTacticalObjectives(DataBlockBase, 300f, unit);
         var stockPanel = visible ? SceneSingleton<DynamicMap>.i?.hudMapAnchor?.parent?.GetComponent<Image>() : null;
         if (_tacticalNativeMapPanel != stockPanel)
         {
@@ -161,8 +168,6 @@ internal static partial class ArcadeHud
                 stockPanel.enabled = false;
             }
         }
-
-        PlaceTacticalObjectives(position, width, unit);
     }
 
     private static void PlaceTacticalObjectives(Vector2 position, float width, float unit)

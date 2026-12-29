@@ -2,6 +2,7 @@ using UnityEngine;
 using UIPlus.Hangar;
 using UIPlus.Helpers;
 using UIPlus.Menu;
+using UIPlus.Voices;
 
 int checks = 0, failures = 0;
 
@@ -172,7 +173,8 @@ for (int flags = 0; flags < 16; flags++)
 {
     var desired = HudViewPolicy.DesiredMode(style, view, (flags & 1) != 0, (flags & 2) != 0,
         (flags & 4) != 0, (flags & 8) != 0, preference);
-    NativeCockpitHud? expected = style != HudStyle.Native ? NativeCockpitHud.Flat : view switch
+    NativeCockpitHud? expected = style != HudStyle.Native
+        ? view == HudCameraView.Cockpit && (flags & 4) == 0 ? preference : NativeCockpitHud.Flat : view switch
     {
         HudCameraView.Chase when (flags & 1) != 0 => NativeCockpitHud.Flat,
         HudCameraView.Orbit when (flags & 2) != 0 => NativeCockpitHud.Flat,
@@ -354,6 +356,19 @@ Near(PusherThrottle.Signed(1f), 1f, "One raw input is full forward");
 Near(PusherThrottle.Signed(1.2f), 1f, "Forward clamps above the input range");
 Near(PusherThrottle.Signed(0.15f, 0.3f, 0.6f), -0.5f, "Other pusher aircraft can use their own reverse band");
 Near(PusherThrottle.Signed(0.8f, 0.3f, 0.6f), 0.5f, "Other pusher aircraft can use their own forward band");
+foreach (var (width, pivot, map) in new[] { (1218f, 321f / 1218f, 322f), (1410f, 513f / 1410f, 322f), (1218f, 0.5f, 0f) })
+{
+    float pivotAt = HudLayoutMath.CentredPivot(width, pivot, map);
+    float pairLeft = pivotAt - pivot * width - map, pairRight = pivotAt + (1f - pivot) * width;
+    Expect(Math.Abs(pairLeft + pairRight) < 0.01f, true, $"A {width} wide panel with a {map} wide map is centred as a pair");
+}
+foreach (var (command, full, compact) in new[] { (0f, "0%", "0%"), (0.6f, "FWD 60%", "60%"), (-0.4f, "REV 40%", "R40"),
+    (1f, "FWD 100%", "100%"), (-1f, "REV 100%", "R100"), (-0.004f, "0%", "0%"), (0.004f, "0%", "0%") })
+{
+    Expect(PusherThrottle.Reading(command) == full, true, $"Pusher command {command} reads {full}");
+    Expect(PusherThrottle.Reading(command, compact: true) == compact, true, $"Pusher command {command} reads {compact} where space is tight");
+    Expect(PusherThrottle.Reversing(command), full.StartsWith("REV"), $"Pusher command {command} is coloured as reverse only when it reads so");
+}
 Expect(PusherThrottle.Source(PusherThrottle.Gauge(true, true, 0.5f), false) == PusherSource.Gauge, true,
     "A two-sided gauge with an interior neutral point detects a pusher even without a known engine");
 Expect(PusherThrottle.Source(PusherThrottle.Gauge(true, false, 0.5f), true) == PusherSource.None, true,
@@ -423,6 +438,12 @@ Expect(HangarListOptions.EffectiveStyle(HangarListStyle.CompactGrid, false, true
 Expect(HangarListOptions.EffectiveStyle(HangarListStyle.CompactGrid, true, true) == HangarListStyle.Vanilla, true, "New Loadouts takes priority over Compact grid");
 Expect(HangarListOptions.EffectiveStyle(HangarListStyle.CompactGrid, false, false) == HangarListStyle.Vanilla, true, "Replacement grids stay vanilla");
 Expect(HangarListOptions.EffectiveStyle(HangarListStyle.Vanilla, false, true) == HangarListStyle.Vanilla, true, "Vanilla does not build a custom grid");
+Expect(HangarListOptions.Listed(UnavailableAircraft.Fade, false, true), true, "Fade keeps aircraft this airbase cannot launch in the list");
+Expect(HangarListOptions.Listed(UnavailableAircraft.Hide, false, true), false, "Hide removes aircraft this airbase cannot launch");
+Expect(HangarListOptions.Listed(UnavailableAircraft.Hide, true, true), true, "Hide keeps the aircraft this airbase can launch");
+Expect(HangarListOptions.Listed(UnavailableAircraft.Hide, false, false), true, "Hide never empties the list");
+Expect(HangarListOptions.AvailableCount(8, 23) == "8 OF 23 AVAILABLE", true, "The list header counts what this airbase can launch");
+Expect(HangarListOptions.AvailableCount(23, 23) == "23 AVAILABLE", true, "The list header stays short when everything can launch");
 Expect(HangarListOptions.DefaultStyle == HangarListStyle.SideListRank, true, "New installs default to Side list by rank");
 Expect(HangarListOptions.EffectiveStyle((HangarListStyle)4, false, true) == HangarListStyle.Vanilla, true, "Unimplemented styles fall back to Vanilla");
 Expect(HangarListOptions.EffectiveStyle(HangarListStyle.SideListRole, false, true) == HangarListStyle.SideListRank,
@@ -1385,6 +1406,38 @@ Expect(HudCanvasMath.HasPositionDrift(scaledNeutral, scaledNeutral + Vector3.rig
     "A late layout shift of a widget is detected before rendering");
 Expect(HudCanvasMath.HasPositionDrift(scaledNeutral, new Vector3(float.NaN, 0f, 0f)), true,
     "A nonfinite late-written widget position is detected for correction");
+
+// Copilot voices: what a sound file is for, the subtitle lines, and the .7z reader.
+foreach (var (file, wanted) in new[] { ("bomb_1", VoiceEvent.fireBomb), ("fox2_12", VoiceEvent.fireFox2), ("RwrOnFox3 (2)", VoiceEvent.RwrOnFox3),
+    ("rwr_on_fox2_1", VoiceEvent.RwrOnFox2), ("beingJammed  (2)", VoiceEvent.beingJammed), ("fuelLow ", VoiceEvent.fuelLow), ("Eject (1)", VoiceEvent.Eject) })
+    Expect(VoiceEvents.OfFile(file).SetEquals(new[] { wanted }), true, $"Voice file {file}");
+Expect(VoiceEvents.OfFile("hit kill_3").SetEquals(new[] { VoiceEvent.HitMarker, VoiceEvent.killGeneric }), true, "Voice file for two events");
+Expect(VoiceEvents.OfFile("random name").Count == 0, true, "Unknown voice file");
+foreach (VoiceEvent e in System.Enum.GetValues<VoiceEvent>())
+    Expect(VoiceEvents.DefaultPriorities().ContainsKey(e), true, $"{e} has a priority");
+Expect(VoiceLine.TryParse("fox2_1.wav, Galaxy: Fox Two, good separation. [01:03]", out string voiceFile, out VoiceLine voiceLine)
+    && voiceFile == "fox2_1.wav" && voiceLine.Speaker == "Galaxy" && voiceLine.Text == "Fox Two, good separation." && voiceLine.Seconds == 63f, true, "Voice subtitle line");
+Expect(VoiceLine.TryParse("# a comment", out _, out _), false, "Not a voice subtitle line");
+Expect(VoiceLine.TryParse("jump_1.wav, Prez: [SFX: woodblock] [00:04]", out _, out _), false, "Noises get no subtitle");
+Expect(VoiceLine.TryParse("damage_1.wav, Prez: [coughing] Still here! [laughs] [00:04]", out _, out VoiceLine coughing)
+    && coughing.Text == "[coughing] Still here! [laughs]", true, "Speech with a noise in it keeps its subtitle");
+string[] voiceTexts = { "galaxy", "eyetee", "highfleet2", "highfleetru", "jester", "klawshout", "pixy", "prez", "prez_monarch", "skyeye" };
+foreach (var (folder, text) in new[] { ("Galaxy2 (by Nikkorap)", "galaxy"), ("Galaxy", "galaxy"), ("AWACS Sky Eye (by Littlesneez)", "skyeye"),
+    ("Eye-Tee_Driver", "eyetee"), ("Prez _Monarch", "prez_monarch"), ("Prez (by Nikkorap)", "prez"), ("KlawShout (Klawifiantix) MP3", "klawshout"),
+    ("Highfleet2 (by phoenix1509)", "highfleet2"), ("HighfleetRu (by giorno0075)", "highfleetru"), ("Pixy (by Littlesneez)", "pixy"), ("WSO Jester (by lazy1lol)", "jester"), ("Jester", "jester"), ("Unknown pack", null) })
+    Expect(VoicePacks.BestMatch(folder, voiceTexts) == text, true, $"Subtitles for {folder}");
+var unpacked = SevenZip.Read(System.Convert.FromBase64String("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"));
+Expect(unpacked.Count == 2 && unpacked[0].Path == "pack/eventPriorities.txt" && System.Text.Encoding.ASCII.GetString(unpacked[0].Data).StartsWith("Death=100")
+    && unpacked[1].Path == "pack/fox2_1.wav" && unpacked[1].Data.Length == 1844, true, ".7z archive");
+Color32 pale = new(128, 255, 131, 255), faded = OutlineFade.FromAdditive(new Color32(32, 64, 33, 255)), gone = OutlineFade.FromAdditive(new Color32(0, 0, 0, 255));
+Expect(gone.a == 0, true, "A part faded to black is invisible with the outline");
+Expect(OutlineFade.OutlineAlpha(gone.a, 0.8f) == 0, true, "... and so is its outline");
+Expect(OutlineFade.FromAdditive(pale).Equals(pale), true, "Full brightness colours stay as they are");
+Expect(faded.g == 255 && faded.a is > 100 and < 140, true, "A half faded part keeps its colour and turns transparent");
+Expect(OutlineFade.OutlineAlpha(255, 0.8f) == 204 && OutlineFade.OutlineAlpha(128, 0.8f) == 102, true, "The outline fades with its part");
+bool refused = false;
+try { SevenZip.Read(new byte[64]); } catch (InvalidDataException) { refused = true; }
+Expect(refused, true, "Not a .7z archive");
 
 if (failures > 0)
 {

@@ -115,7 +115,7 @@ internal static partial class ArcadeHud
     }
 
     // Multiplayer with another human player not on your faction (checked once a second).
-    private static bool IsPvp()
+    internal static bool IsPvp()
     {
         if (Time.unscaledTime < _nextPvpCheck) return _pvp;
         _nextPvpCheck = Time.unscaledTime + 1f;

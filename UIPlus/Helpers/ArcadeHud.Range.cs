@@ -139,6 +139,12 @@ internal static partial class ArcadeHud
         return theme != null ? theme.Alert : new Color(1f, 0.25f, 0.2f);
     }
 
+    private static Color CautionColour()
+    {
+        ColorTheme theme = ThemeManager.Active != null ? ThemeManager.Active.ColorTheme : null;
+        return theme != null ? theme.Warning : new Color(1f, 0.8f, 0.2f);
+    }
+
     private static string Km(float metres) => UnitConverter.DistanceReading(metres);
 
     // ---- range scale on a line (Arcade's throttle tape, Wingman's divider) ---------------------

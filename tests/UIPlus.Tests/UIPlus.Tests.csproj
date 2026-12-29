@@ -16,10 +16,14 @@
     <Compile Include="../../UIPlus/Hangar/PylonLayout.cs" Link="PylonLayout.cs" />
     <Compile Include="../../UIPlus/Hangar/PylonCopyRules.cs" Link="PylonCopyRules.cs" />
     <Compile Include="../../UIPlus/Hangar/LoadoutPresets.cs" Link="LoadoutPresets.cs" />
+    <Compile Include="../../UIPlus/Helpers/OutlineFade.cs" Link="OutlineFade.cs" />
     <Compile Include="../../UIPlus/Helpers/HudAttachment.cs" Link="HudAttachment.cs" />
     <Compile Include="../../UIPlus/Helpers/HudViewPolicy.cs" Link="HudViewPolicy.cs" />
     <Compile Include="../../UIPlus/Helpers/MissionSpeaker.cs" Link="MissionSpeaker.cs" />
     <Compile Include="../../UIPlus/Helpers/CapacitorReadout.cs" Link="CapacitorReadout.cs" />
+    <Compile Include="../../UIPlus/Voices/VoiceEvents.cs" Link="VoiceEvents.cs" />
+    <Compile Include="../../UIPlus/Voices/VoicePacks.cs" Link="VoicePacks.cs" />
+    <Compile Include="../../UIPlus/Voices/SevenZip.cs" Link="SevenZip.cs" />
     <Compile Include="../../UIPlus/Helpers/KillFeedFilter.cs" Link="KillFeedFilter.cs" />
     <Compile Include="../../UIPlus/Helpers/PusherThrottle.cs" Link="PusherThrottle.cs" />
     <Compile Include="../../UIPlus/Helpers/WeaponStarLayout.cs" Link="WeaponStarLayout.cs" />

@@ -11,7 +11,7 @@ namespace UIPlus.Helpers;
 // with the combat readouts on engraved plates beside them. It shares Dashboard's strip machinery
 // (the RWR slot, the map docked to its left end, the gauge tray, the damage silhouette), so the
 // _minimal flag is on for both; _analog picks this layout. Left to right:
-//   RWR scope | ENGINE (fuel + throttle) | AIRSPEED | ATTITUDE (screen centre) | ALTIMETER |
+//   RWR scope | ENGINE (fuel + throttle) | AIRSPEED | ATTITUDE | ALTIMETER |
 //   VERTICAL SPEED | HEADING | G METER | AOA | STORES plate | damage silhouette | extra gauges
 // Dial art is painted once into textures (DialArt) and cached; only needles and cards move.
 internal static partial class ArcadeHud

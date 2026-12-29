@@ -267,6 +267,10 @@ internal static partial class ArcadeHud
         _speaker.rectTransform.sizeDelta = new Vector2(0f, 26f);
         _speaker.rectTransform.anchoredPosition = Vector2.zero;
         _line.textWrappingMode = TMPro.TextWrappingModes.Normal;
+        // A line too long for two rows gets smaller instead of running into the speaker's name.
+        _line.enableAutoSizing = true;
+        _line.fontSizeMin = 15f;
+        _line.fontSizeMax = 22f;
         _line.color = Color.white;
         _line.rectTransform.sizeDelta = new Vector2(0f, 54f);
         _line.rectTransform.anchoredPosition = new Vector2(0f, -26f);

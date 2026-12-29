@@ -6,10 +6,11 @@ namespace UIPlus.Helpers;
 
 internal static partial class ArcadeHud
 {
-    private static bool _hasPusher, _pusherHorizontal;
+    private static bool _hasPusher, _pusherHorizontal, _pusherFollowsThrottle, _pusherCompact;
     private static RectTransform _pusherFill, _pusherNeedle;
     private static Image _pusherInk;
-    private static TextMeshProUGUI _pusherReverse, _pusherIdle;
+    private static TextMeshProUGUI _pusherText;
+    private static readonly Color PusherEmpty = new(0f, 0f, 0f, 0.65f);
     private static float _pusherLength, _pusherThickness;
 
     private static void BuildPusherBar(RectTransform parent, Vector2 anchor, Vector2 at, float length, float thickness,
@@ -29,10 +30,12 @@ internal static partial class ArcadeHud
         }
         else
         {
-            Vector2 tick = horizontal ? new Vector2(1.5f, thickness + 5f) : new Vector2(thickness + 5f, 1.5f);
-            Fill(Rect("Zero tick", track, centre, centre, Vector2.zero, tick), Green);
+            // White, so neutral stands out from the fill whatever the HUD colour is.
+            Vector2 tick = horizontal ? new Vector2(2f, thickness + 7f) : new Vector2(thickness + 6f, 2f);
+            Fill(Rect("Zero tick", track, centre, centre, Vector2.zero, tick), Color.white);
         }
         _pusherHorizontal = horizontal;
+        _pusherFollowsThrottle = sharedRuler;
         _pusherLength = length;
         _pusherThickness = thickness;
     }
@@ -45,18 +48,27 @@ internal static partial class ArcadeHud
 
     private static void BuildPusherHullStrip(RectTransform parent)
     {
-        BuildPusherBar(parent, new Vector2(0f, 1f), new Vector2(HullStart + HullLength * 0.5f, -37f),
-            HullLength, 3f, true, Faded(0.45f));
+        BuildPusherBar(parent, new Vector2(0f, 1f), new Vector2(HullStart + HullLength * 0.5f, -43f),
+            HullLength, 8f, true, PusherEmpty);
         var caption = Text("Pusher label", parent, 11f, TextAlignmentOptions.Left);
         caption.text = "PROP";
         caption.characterSpacing = 3f;
         caption.color = Faded(0.85f);
-        Pin(caption.rectTransform, new Vector2(0f, 1f), new Vector2(50f, 14f), new Vector2(0f, -31f));
-        _pusherIdle = Text("Pusher idle", parent, 11f, TextAlignmentOptions.Left);
-        _pusherIdle.text = "0%";
-        _pusherIdle.color = Faded(0.85f);
-        Pin(_pusherIdle.rectTransform, new Vector2(0f, 1f), new Vector2(50f, 14f),
-            new Vector2(HullStart + HullLength + 18f, -31f));
+        Pin(caption.rectTransform, new Vector2(0f, 1f), new Vector2(50f, 14f), new Vector2(0f, -36f));
+        _pusherText = Text("Pusher value", parent, 13f, TextAlignmentOptions.Left);
+        Pin(_pusherText.rectTransform, new Vector2(0f, 1f), new Vector2(90f, 16f),
+            new Vector2(HullStart + HullLength + 18f, -35f));
+    }
+
+    // Tactical: a third row under fuel and throttle.
+    private static void BuildPusherTactical(float y)
+    {
+        Gauge gauge = TacticalGauge("PROP", y);
+        Transform row = gauge.Fill.parent;
+        foreach (string part in new[] { "Track", "End", "Fill", "Level" }) row.Find(part).gameObject.SetActive(false);
+        BuildPusherBar((RectTransform)row, new Vector2(0f, 0.5f), new Vector2(gauge.LevelStart + gauge.Length * 0.5f, 0f),
+            gauge.Length, 6f, true, PusherEmpty);
+        _pusherText = gauge.Percent;
     }
 
     private static void BuildPusherDial(RectTransform engine)
@@ -75,9 +87,10 @@ internal static partial class ArcadeHud
         Picture(dial, face);
         _pusherNeedle = NeedleOn(dial, "pusher", 9f, 2.5f, 1.05f, Marking);
         Hub(dial, 4f);
-        DialText(dial, "PROP", 7f, new Vector2(0f, -17f), MarkingDim, 23f);
-        _pusherReverse = DialText(dial, "REV", 7f, new Vector2(0f, -8f), Marking, 20f);
-        _pusherReverse.gameObject.SetActive(false);
+        // The needle only uses the upper half, so the caption fits inside and the number goes underneath.
+        DialText(dial, "PROP", 6f, new Vector2(0f, -7f), MarkingDim, 23f);
+        _pusherText = DialText(dial, "0%", 9f, new Vector2(0f, -18f), Marking, 34f);
+        _pusherCompact = true;
     }
 
     private static void UpdatePusher(Aircraft aircraft)
@@ -91,15 +104,15 @@ internal static partial class ArcadeHud
             _pusherFill.sizeDelta = _pusherHorizontal
                 ? new Vector2(Mathf.Abs(span), _pusherThickness) : new Vector2(_pusherThickness, Mathf.Abs(span));
             _pusherFill.anchoredPosition = _pusherHorizontal ? new Vector2(span * 0.5f, 0f) : new Vector2(0f, span * 0.5f);
-            if (!_pusherHorizontal) _pusherInk.color = _throttle.FillImage.color;
-            if (_pusherIdle != null && _pusherIdle.gameObject.activeSelf != (command == 0f))
-                _pusherIdle.gameObject.SetActive(command == 0f);
+            _pusherInk.color = _pusherFollowsThrottle ? _throttle.FillImage.color
+                : PusherThrottle.Reversing(command) ? CautionColour() : Green;
         }
-        if (_pusherNeedle != null)
+        if (_pusherNeedle != null) Rotate(_pusherNeedle, 60f * command);
+        if (_pusherText != null)
         {
-            Rotate(_pusherNeedle, 60f * command);
-            bool reverse = command < 0f;
-            if (_pusherReverse.gameObject.activeSelf != reverse) _pusherReverse.gameObject.SetActive(reverse);
+            _pusherText.text = PusherThrottle.Reading(command, _pusherCompact);
+            _pusherText.color = PusherThrottle.Reversing(command) ? CautionColour()
+                : _pusherNeedle != null ? Marking : Green;
         }
     }
 }

@@ -17,11 +17,16 @@ internal sealed class HangarAircraft
     internal readonly float Price;
     internal int Owned, Stock;
     internal bool Available, Selected, MeetsRank, Affordable;
+    // Set on the tile a family mod uses to open its variants: that mod colours it for the whole family.
+    internal readonly AircraftSelectionMenu FamilyMenu;
+    internal bool OpensFamily => FamilyMenu != null;
     internal bool Locked => !Available || (Owned == 0 && !Affordable && !MeetsRank);
 
-    internal HangarAircraft(AircraftSelectionButton source, IReadOnlyDictionary<string, HangarRole> overrides)
+    internal HangarAircraft(AircraftSelectionButton source, IReadOnlyDictionary<string, HangarRole> overrides,
+        AircraftSelectionMenu familyMenu = null)
     {
         Source = source;
+        FamilyMenu = familyMenu;
         Definition = source.definition;
         Name = Definition.unitName ?? "";
         Code = Definition.code ?? "";
@@ -45,9 +50,12 @@ internal sealed class HangarAircraft
     {
         Owned = player.OwnedAirframeTypeCount(Definition, includeReserved: true);
         Stock = player.HQ?.GetUnitSupply(Definition) ?? 0;
-        Available = Source.CheckAvailable();
+        Available = OpensFamily ? FamilyMenu.CanFlyAircraft(Definition) : Source.CheckAvailable();
         Selected = Definition == selected;
         MeetsRank = player.PlayerRank >= Rank;
         Affordable = player.Allocation > Price;
     }
+
+    // The game's own tile colours (AircraftSelectionButton.SetColor), for this aircraft alone.
+    internal Color StockColour => Owned > 0 ? (Available ? Color.green : Color.yellow) : Available ? Color.white : Color.grey;
 }

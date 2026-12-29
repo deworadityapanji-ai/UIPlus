@@ -30,6 +30,8 @@ public class Plugin : BaseUnityPlugin
     public static ConfigEntry<bool> FlightHud;
     internal static ConfigEntry<bool> HoverDriftIndicator;
     internal static ConfigEntry<bool> TargetNameLabel;
+    internal static ConfigEntry<DiamondVisibility> TargetDiamondVisibility;
+    internal static ConfigEntry<DiamondStyle> TargetDiamondStyle;
     public static ConfigEntry<bool> Map;
     public static ConfigEntry<bool> PitchLadder;
     public static ConfigEntry<HudAttachment> Waterline;
@@ -45,7 +47,7 @@ public class Plugin : BaseUnityPlugin
     public static ConfigEntry<bool> MatchMissileIndicators;
     public static ConfigEntry<bool> FixTargetArrow;
     public static ConfigEntry<bool> MissileArcsInPvp;
-    internal static ConfigEntry<TextHalo.Strength> TextContrast;
+    internal static ConfigEntry<TextHalo.Strength> TextContrast, HudShadow;
 
     // The action keeps its old ArcadeCam name: its id comes from the name, and the id is what
     // Rewired saves the player's binding under, so an existing binding keeps working.
@@ -88,6 +90,10 @@ public class Plugin : BaseUnityPlugin
 
         KillCallouts = Config.Bind("HUD Layout", "KillCallouts", true,
             "Arcade HUD style: show DESTROYED for your kills, HIT when your missile damages its target, MISS when it does not. Needs ArcadeCam, which judges the hits.");
+        TargetDiamondVisibility = Config.Bind("HUD Layout", "TargetDiamondVisibility", DiamondVisibility.Auto,
+            "The targeting diamond in the middle of the view. Auto: as in the game, it fades out while the view is close to the HUD's centre and is hidden with the landing gear down. Always: always shown. Hidden: never shown (selecting targets still works).");
+        TargetDiamondStyle = Config.Bind("HUD Layout", "TargetDiamondStyle", DiamondStyle.Diamond,
+            "What the targeting diamond looks like. Diamond is the game's own.");
         TargetNameLabel = Config.Bind("HUD Layout", "TargetNameLabel", true,
             "Show the name of the target you would select next under the targeting diamond.");
         HoverDriftIndicator = Config.Bind("HUD Layout", "HoverDriftIndicator", true,
@@ -98,6 +104,8 @@ public class Plugin : BaseUnityPlugin
             "Fix a game bug: the HUD's target arrow (and other off-screen markers) pointed to the wrong side when the target was behind you (more than 90 degrees off the nose). Off restores the game's own behaviour.");
         TextContrast = Config.Bind("HUD Layout", "TextContrast", TextHalo.Strength.Soft,
             "High contrast: a soft dark halo behind the HUD text so it stays readable over bright sky and clouds, without changing its look. Soft is barely visible on a dark background; Strong for very bright scenes. Arcade, Wingman and Thunder (Dashboard's strip is already dark).");
+        HudShadow = Config.Bind("HUD Layout", "HudShadow", TextHalo.Strength.Off,
+            "A dark outline around the whole HUD outside the cockpit: numbers, icons, target markers and lines, in every style including Native. Keeps the HUD readable over bright sky and clouds. Soft or Strong.");
         MissileArcsInPvp = Config.Bind("HUD Layout", "MissileArcsInPvp", false,
             "Also show the missile arcs in player-versus-player games (multiplayer with a human player on another faction). Off by default, as the arcs may be an advantage there: only turn this on when the other players know and agree.");
         SteadyHud.Bind(Config);
@@ -109,16 +117,29 @@ public class Plugin : BaseUnityPlugin
         HangarList.Bind(Config);
         MinimapZoom.Bind(Config);
         HudSwitchFrames.Bind(Config);
+        UIPlus.Voices.CopilotVoices.Bind(Config);
+        UIPlus.Missiles.MissileIndicators.Bind(Config);
 
         var harmony = new Harmony(MyPluginInfo.PLUGIN_GUID);
         _harmony = harmony;
-        harmony.PatchAll();
+        // One at a time: PatchAll stops at the first patch that fails and takes the whole mod down with it.
+        foreach (System.Type type in AccessTools.GetTypesFromAssembly(typeof(Plugin).Assembly))
+            Try(type.Name, () => harmony.CreateClassProcessor(type).Patch());
         HudHide.Initialize();
-        PauseHudPatches.Install(harmony);
+        Try("Pause menu HUD button", () => PauseHudPatches.Install(harmony));
         LegacyHudMode.Initialize();
         HudElements.Initialize();
         _hudUpdater = gameObject.AddComponent<ChaseHudUpdater>();
         Logger.LogInfo($"Plugin {MyPluginInfo.PLUGIN_GUID} is loaded!");
+    }
+
+    private static void Try(string part, System.Action action)
+    {
+        try { action(); }
+        catch (System.Exception error)
+        {
+            Logger.LogError($"{part} could not start and is off. The rest of UI Plus keeps working. {error}");
+        }
     }
 
     private ConfigEntry<HudAttachment> BindHudAttachment(string key, HudAttachment fallback, string description)
@@ -148,6 +169,7 @@ public class Plugin : BaseUnityPlugin
     }
 
     private Harmony _harmony;
+    private UIPlus.Voices.CopilotVoices _voices;
 
     // After every mod has loaded (Awake runs while they are still loading), so the steady HUD can
     // see whether the standalone SteadyHudMarkers is installed before patching anything.
@@ -156,9 +178,16 @@ public class Plugin : BaseUnityPlugin
         try { SteadyHud.Install(_harmony); }
         catch (System.Exception e) { Logger.LogWarning("Steady HUD unavailable: " + e.Message); }
         RwrCompat.InstallPresentationHooks(_harmony);
+        ShortFinalCompat.Initialize(_harmony);
+        YappinatorCompat.Initialize();
+        if (YappinatorCompat.Installed == YappinatorCompat.Copy.Broken)
+            UIPlus.Menu.StartupNotice.Show(gameObject, "Please delete WSO Yappinator",
+                $"UI Plus now has the copilot voices built in.\n\nThe separate mod you have, {YappinatorCompat.Description}, does not work on this version of the game and is switched off. "
+                + "Delete that .dll from BepInEx/plugins, but keep the audio folder next to it: UI Plus uses your voice packs from there.");
+        _voices = gameObject.AddComponent<UIPlus.Voices.CopilotVoices>();
     }
 
-    public static object AgenticState() => new { bootAnimation = HudBootAnimation.AgenticState() };
+    public static object AgenticState() => new { bootAnimation = HudBootAnimation.AgenticState(), voices = UIPlus.Voices.CopilotVoices.AgenticState(), missiles = UIPlus.Missiles.MissileIndicators.AgenticState() };
 
     private void Update()
     {
@@ -181,6 +210,7 @@ public class Plugin : BaseUnityPlugin
         HudLayoutEditor.Close(false);
         ArcadeCamBridge.Disconnect();
         HudHide.Reset();
+        if (_voices != null) Destroy(_voices);
         if (_hudUpdater != null) Destroy(_hudUpdater);
         HudElements.Dispose();
         TargetingScreenOverlay.Dispose();

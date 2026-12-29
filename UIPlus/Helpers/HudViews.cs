@@ -17,7 +17,7 @@ internal static class HudViews
     internal static void Bind(ConfigFile config)
     {
         CockpitMode = config.Bind(Section, "NativeCockpitHud", NativeCockpitHud.Game3D,
-            "Native style in the cockpit: the game's own 3D HUD, or its flat HUD (which the layout editor can rearrange). Other views always use the flat HUD.");
+            "Native style in the cockpit, and any style with ShowInCockpit off: the game's own 3D HUD, or its flat HUD (which the layout editor can rearrange). Other views always use the flat HUD.");
         Cockpit = config.Bind(Section, "ShowInCockpit", true,
             "Use the selected HUD style in the cockpit view too. The game's flight HUD is already on there; the custom styles replace its readouts as in chase. Off leaves the cockpit HUD exactly as the game draws it.");
         Orbit = config.Bind(Section, "ShowInOrbit", true,

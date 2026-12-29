@@ -12,7 +12,6 @@ namespace UIPlus.Helpers;
 [HarmonyPatch]
 internal static class NativeWeaponPanel
 {
-    private static readonly FieldInfo Setting = AccessTools.Field(typeof(PlayerSettings), nameof(PlayerSettings.hudWeapons));
     private static int _applied = -1;
     private static CombatHUD _appliedTo;
 
@@ -29,12 +28,17 @@ internal static class NativeWeaponPanel
         }
     }
 
+    // Never look the setting up by name: patchers that keep 0.34 mods running put its old true/false version back
+    // beside the 0.35 number, and a lookup that finds two fields throws.
+    private static bool LoadsSetting(CodeInstruction code) => code.opcode == OpCodes.Ldsfld && code.operand is FieldInfo field &&
+        field.DeclaringType == typeof(PlayerSettings) && field.Name == nameof(PlayerSettings.hudWeapons) && field.FieldType == typeof(int);
+
     private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
     {
         MethodInfo effective = AccessTools.Method(typeof(NativeWeaponPanel), nameof(Effective));
         foreach (CodeInstruction code in instructions)
         {
-            if (code.LoadsField(Setting)) { code.opcode = OpCodes.Call; code.operand = effective; }
+            if (LoadsSetting(code)) { code.opcode = OpCodes.Call; code.operand = effective; }
             yield return code;
         }
     }

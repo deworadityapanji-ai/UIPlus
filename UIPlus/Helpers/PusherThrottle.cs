@@ -39,4 +39,15 @@ internal static class PusherThrottle
         if (command > forward) return Math.Min(1f, (command - forward) / (1f - forward));
         return 0f;
     }
+
+    internal static int Percent(float command) => (int)Math.Round(Math.Abs(command) * 100f, MidpointRounding.AwayFromZero);
+    internal static bool Reversing(float command) => command < 0f && Percent(command) > 0;
+
+    // The compact form fits under a bar or dial: 60% forward, R40 in reverse.
+    internal static string Reading(float command, bool compact = false)
+    {
+        int percent = Percent(command);
+        if (percent == 0) return "0%";
+        return Reversing(command) ? compact ? $"R{percent}" : $"REV {percent}%" : compact ? $"{percent}%" : $"FWD {percent}%";
+    }
 }

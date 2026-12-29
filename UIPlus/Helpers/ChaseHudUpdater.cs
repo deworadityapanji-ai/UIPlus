@@ -1,3 +1,4 @@
+using UIPlus.Missiles;
 using UnityEngine;
 using UIPlus.Patches;
 
@@ -29,11 +30,12 @@ internal sealed class ChaseHudUpdater : MonoBehaviour
         HudPresentation.Clear();
     }
 
+    private bool _missilesFailed;   // reported once
+
     private void LateUpdate()
     {
         HudBootAnimation.RestoreFrame();
         LegacyHudMode.Tick();
-        YappinatorCompat.TryInitialize();
         CameraStateManager cam = SceneSingleton<CameraStateManager>.i;
         bool attach = Plugin.IsActive && HudViews.CameraAttached(cam) && !DynamicMap.mapMaximized;
         bool hudView = attach && HudViews.IsHudView(cam);
@@ -53,6 +55,15 @@ internal sealed class ChaseHudUpdater : MonoBehaviour
         HudDiagnostics.Tick();
         TargetingScreenOverlay.Tick(cam);
         MissileIndicatorsCompat.Tick(HudElementPositions.Style.Value, !stockHud && Plugin.MatchMissileIndicators.Value);
+        TargetDiamond.Tick();
+        try { MissileIndicators.Tick(HudElementPositions.Style.Value); }
+        catch (System.Exception e)
+        {
+            if (!_missilesFailed) Plugin.Logger.LogWarning($"Missile indicators: {e}");
+            _missilesFailed = true;
+            MissileIndicators.Reset();
+        }
+        HudShadow.Tick(ArcadeHud.Root);
         HudHide.Apply(stockHud);   // last: everything else has had its say this frame
         DiamondHoverLabel.Tick();
         HudPresentation.Capture();
@@ -70,6 +81,9 @@ internal sealed class ChaseHudUpdater : MonoBehaviour
         HudPresentation.Clear();
         ChaseHud.UpdateHudViewOverrides(false);
         HudElementPositions.Restore();
+        TargetDiamond.Restore();
+        MissileIndicators.Reset();
+        HudShadow.Restore();
         ArcadeHud.Dispose();
         NoAutopilotCompat.SetHidden(false);
         RwrCompat.Dispose();

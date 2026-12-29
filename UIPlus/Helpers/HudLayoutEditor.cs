@@ -802,6 +802,7 @@ internal static class HudLayoutEditor
         {
             config.SaveOnConfigSet = save;
         }
+        HudElementPositions.LayoutSaved();
         config.Save();
     }
 }

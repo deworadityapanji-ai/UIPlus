@@ -43,6 +43,7 @@ internal static partial class ArcadeHud
     private static Material _fontMaterial;
 
     private static GameObject _root;
+    internal static GameObject Root => _root;
     internal static TMP_Text BootTextSample => _root != null ? _root.GetComponentInChildren<TMP_Text>(true) : null;
     internal static Color BootColour => _tactical ? TacticalAccent : Green;
 
@@ -103,7 +104,7 @@ internal static partial class ArcadeHud
         HudSwitchFrames.Path("ArcadeHud.Tick");
         FlightHud hud = SceneSingleton<FlightHud>.i;
         bool eligible = Plugin.IsActive && !HudHide.Hidden && !HudHide.GameUiHidden && hud != null
-            && !DynamicMap.mapMaximized && cam != null && cam.followingUnit is Aircraft;
+            && !DynamicMap.mapMaximized && cam != null && cam.followingUnit is Aircraft own && own != null;
         bool nativeRange = eligible && HudElementPositions.Style.Value == HudStyle.Native &&
             (HudViews.Showing(cam) || (LegacyHudMode.Physical && HudViews.Current(cam) == HudCameraView.Cockpit
                 && HudViews.Cockpit.Value)) && !ElementLooks.Get(HudElementPositions.LargeRange).Hidden;
@@ -280,7 +281,7 @@ internal static partial class ArcadeHud
         sample ??= hud.GetComponentInChildren<TextMeshProUGUI>(true);
         _colorSample = sample;
         _font = sample != null ? sample.font : TMP_Settings.defaultFontAsset;
-        _fontMaterial = sample != null ? sample.fontSharedMaterial : null;
+        _fontMaterial = sample != null ? HudShadow.OwnMaterial(sample) : null;
         if (sample != null) Green = new Color(sample.color.r, sample.color.g, sample.color.b, 1f);
         // The player's HUD colour setting is the truth: the readout's own text colour can stay at
         // the default green while the game draws it in the chosen colour.
@@ -317,7 +318,8 @@ internal static partial class ArcadeHud
         _hasPusher = PusherAircraft.HasPusher(aircraft);
         _pusherFill = _pusherNeedle = null;
         _pusherInk = null;
-        _pusherReverse = _pusherIdle = null;
+        _pusherText = null;
+        _pusherFollowsThrottle = _pusherCompact = false;
         _builtCapacitorBar = !_plus && (WantCapacitorBar || _tactical);
         _ring = null;
         _starMarker = null;
@@ -345,6 +347,7 @@ internal static partial class ArcadeHud
         {
             // The game's own HUD stays; only the additions are built.
             _damage = _status = null;
+            _collective = _vortex = null;
             BuildPlusLayout();
             // The game's nozzle / wing-sweep / tilt gauges, gathered beside its damage silhouette.
             _vector = Rect("GaugeTray", _root.transform, new Vector2(1f, 0f), new Vector2(1f, 0.5f),
@@ -444,6 +447,8 @@ internal static partial class ArcadeHud
         if (_thunder) BuildDamageReport();
         _caution = MakeWarning("Caution", CautionBase, leftAnchored: _tactical);
         _pullUp = MakeWarning("PullUp", PullUpBase);
+        _collective = MakeWarning("ReduceCollective", PullUpBase);
+        _vortex = MakeWarning("VortexRing", PullUpBase);
         BuildMessages();
         BuildCallout();
         BuildWeaponPopup();
@@ -575,6 +580,7 @@ internal static partial class ArcadeHud
         bool stall = bottom == "STALL";
         bool stallFlash = HudLayoutEditor.IsOpen || Mathf.Sin(Time.timeSinceLevelLoad * 16f) > 0f;
         SetWarning(_pullUp, bottom, stall ? _aoa.Value.Colour : alert, stall ? stallFlash : flash);
+        UpdateRotorWarnings(aircraft, alert, flash);
     }
 
     private static (float Degrees, Color Colour, bool Stalling)? ReadAoa(Aircraft aircraft)
@@ -934,6 +940,14 @@ internal static partial class ArcadeHud
         Vector2 lo = Vector2.Min(a, b), hi = Vector2.Max(a, b);
         if (_tactical)
         {
+            // No room to the right of the silhouette (panel moved to the right of the screen): sliding it back
+            // would land on the silhouette, so tuck it in smaller on the other side, under the altitude.
+            if (Mathf.Max(a.x, b.x) > root.rect.xMax - margin && !HudElementPositions.Moved(VectorGauges))
+            {
+                _vector.localScale *= TacticalTuckScale;
+                _vector.anchoredPosition = TacticalTuckBase;
+                return;
+            }
             Vector2 c = root.InverseTransformPoint(_vector.TransformPoint(new Vector2(_trayLo.x, _trayHi.y)));
             Vector2 d = root.InverseTransformPoint(_vector.TransformPoint(new Vector2(_trayHi.x, _trayLo.y)));
             lo = Vector2.Min(lo, Vector2.Min(c, d));
@@ -1006,11 +1020,12 @@ internal static partial class ArcadeHud
 
     // Active HUD apps keep refreshing behind a CanvasGroup. UI Plus mirrors their readouts where applicable.
     private static readonly Dictionary<System.Type, HUDApp> Native = new();
-    private static readonly List<(CanvasGroup group, bool owned)> HiddenExtras = new();
+    private static readonly List<(CanvasGroup Group, float Alpha)> HiddenExtras = new();
 
     private static void FindNative(Transform centre)
     {
         Native.Clear();
+        FindRotorWarnings(centre);
         if (centre == null) return;
         // Only the flight HUD's own apps (helmet duplicates live elsewhere, under HMDCenter).
         foreach (HUDApp app in centre.GetComponentsInChildren<HUDApp>(true))
@@ -1039,23 +1054,23 @@ internal static partial class ArcadeHud
     }
 
     // Gear, brake and auto-hover are shown as tags, so their native icons are made invisible
-    // (they keep running, including their voice warnings).
+    // (they keep running, including their voice warnings). An added group stays: destroying it only takes
+    // effect at the end of the frame, and changing the HUD style shows and hides them within one frame.
     private static void HideExtras(bool hide)
     {
-        foreach (var (group, owned) in HiddenExtras)
-            if (group != null) { if (owned) Object.Destroy(group); else group.alpha = 1f; }
+        foreach (var (group, alpha) in HiddenExtras)
+            if (group != null) group.alpha = alpha;
         HiddenExtras.Clear();
-        if (!hide) return;
+        if (!hide) { ShowNativeRotorWarnings(); return; }
         var toHide = new List<HUDApp> { App<GearIndicator>(), App<AutopilotIndicator>() };
         if (IrRing(App<StatusGauges>(), out _) != null) toHide.Add(App<StatusGauges>());
         foreach (HUDApp app in toHide)
         {
             if (app == null) continue;
             CanvasGroup group = app.GetComponent<CanvasGroup>();
-            bool owned = group == null;
-            if (owned) group = app.gameObject.AddComponent<CanvasGroup>();
+            if (group == null) group = app.gameObject.AddComponent<CanvasGroup>();
+            HiddenExtras.Add((group, group.alpha));
             group.alpha = 0f;
-            HiddenExtras.Add((group, owned));
         }
     }
 
@@ -1985,11 +2000,12 @@ internal static partial class ArcadeHud
         Offset(_throttleTape, ThrottleTapeItem, _throttleTapeBase, unit);
         Offset(_list, WeaponList, ListBase, unit);
         Offset(_status, StatusRow, _tactical ? TacticalStatusBase : StatusBase, unit);
-        Offset(_strip, StripItem, StripBase, unit);
+        Offset(_strip, StripItem, StripPlace(), unit);
         Offset(_vector, VectorGauges, _tactical ? TacticalTrayBase : _minimal ? new Vector2(-14f, 0f) : VectorBase, unit);
         if (!_minimal) KeepTrayOnScreen();
         if (_caution != null) Offset(_caution.Rect, Caution, _tactical ? new Vector2(Screen.width * unit * 0.5f - 120f, 0f) : CautionBase, unit);
         if (_pullUp != null) Offset(_pullUp.Rect, PullUp, PullUpBase, unit);
+        PlaceRotorWarnings();
         if (!_tactical) Offset(_damage, HudElementPositions.Damage, DamageBase - new Vector2(_minimal ? _stripTrim : 0f, 0f), unit);
         Offset(_bars, BarsItem, BarsBase, unit);
         if (_analog)

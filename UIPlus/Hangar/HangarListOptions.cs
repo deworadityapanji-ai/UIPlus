@@ -6,6 +6,8 @@ using System.Globalization;
 namespace UIPlus.Hangar;
 
 internal enum HangarListStyle { Vanilla, CompactGrid, SideListRank, SideListRole }
+// Aircraft the current airbase cannot launch.
+internal enum UnavailableAircraft { Fade, Hide }
 internal enum HangarUnitKind { Aircraft, Helicopter, Ground, Sea }
 // Display order of the role groups.
 internal enum HangarRole { Fighter, Multirole, Attack, Bomber, ElectronicWarfare, Helicopter, Support, Ground, Sea }
@@ -26,6 +28,15 @@ internal static class HangarListOptions
     // to the top of the livery and loadout bar. Rows scroll between the header block and the footer.
     internal const float SideWidth = 380f, SideBottom = 862f, SideListTop = 128f, SideFooter = 64f;
     internal const float SideRow = 36f, SideHeader = 30f, SideGap = 0f;
+
+    internal const float UnavailableAlpha = 0.3f, UnavailableSelectedAlpha = 0.65f;
+
+    // An airbase that can launch nothing keeps its list: an empty panel would look broken.
+    internal static bool Listed(UnavailableAircraft mode, bool available, bool anyAvailable) =>
+        available || mode != UnavailableAircraft.Hide || !anyAvailable;
+
+    internal static string AvailableCount(int available, int total) =>
+        available == total ? $"{total} AVAILABLE" : $"{available} OF {total} AVAILABLE";
 
     // "CI-22 Cricket" under the code CI-22 reads as "Cricket"; names without the code are kept whole.
     internal static string SideName(string name, string code)

@@ -7,10 +7,11 @@ public enum NativeCockpitHud { Game3D, Flat }
 internal static class HudViewPolicy
 {
     // The preference is the NativeCockpitHud setting. Null leaves the current renderer alone.
+    // A custom style switched off in the cockpit leaves that view to the game, like Native.
     internal static NativeCockpitHud? DesiredMode(HudStyle style, HudCameraView view,
         bool chase, bool orbit, bool cockpit, bool hudView, NativeCockpitHud preference)
     {
-        if (style != HudStyle.Native) return NativeCockpitHud.Flat;
+        if (style != HudStyle.Native) return view == HudCameraView.Cockpit && !cockpit ? preference : NativeCockpitHud.Flat;
         if (!Shows(view, chase, orbit, cockpit, hudView)) return null;
         return view == HudCameraView.Cockpit ? preference : NativeCockpitHud.Flat;
     }

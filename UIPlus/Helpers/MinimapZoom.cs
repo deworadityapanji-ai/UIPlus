@@ -245,7 +245,7 @@ internal static class MinimapZoom
             _label = go.GetComponent<TextMeshProUGUI>();
             TextMeshProUGUI sample = SceneSingleton<FlightHud>.i != null
                 ? SceneSingleton<FlightHud>.i.GetComponentInChildren<TextMeshProUGUI>(true) : null;
-            if (sample != null) { _label.font = sample.font; _label.fontSharedMaterial = sample.fontSharedMaterial; }
+            if (sample != null) { _label.font = sample.font; _label.fontSharedMaterial = HudShadow.OwnMaterial(sample); }
             _label.fontSize = 13;
             _label.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
             _label.raycastTarget = false;

@@ -180,8 +180,8 @@ internal static partial class ArcadeHud
         {
             if (hasRpm) sb.Append("   ");
             float prop = PusherAircraft.Value(aircraft);
-            int percent = Mathf.RoundToInt(Mathf.Abs(prop) * 100f);
-            sb.Append(Line("PROP", prop < 0f && percent > 0 ? $"REV {percent}%" : $"{percent}%"));
+            string propText = PusherThrottle.Reading(prop);
+            sb.Append(Line("PROP", PusherThrottle.Reversing(prop) ? $"<color={warn}>{propText}</color>" : propText));
         }
         if (hasRpm || (_thunder && _hasPusher)) sb.AppendLine();
 
